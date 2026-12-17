@@ -1,6 +1,7 @@
 // pages/api/track-view.ts
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createClient } from '@sanity/client'
+import rateLimit from '@/lib/rate-limit'
 
 const client = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!,
@@ -9,15 +10,14 @@ const client = createClient({
   token: process.env.SANITY_WRITE_TOKEN, // 需有寫入權限
   useCdn: false,
 })
+const limiter = rateLimit({ interval: 5 * 60 * 1000, uniqueTokenPerInterval: 5000 })
 
 function getIp(req: NextApiRequest) {
-  const fwd = (req.headers['x-forwarded-for'] || '') as string
-  const ip =
-    fwd.split(',')[0]?.trim() ||
-    (req.headers['x-real-ip'] as string) ||
-    req.socket.remoteAddress ||
-    ''
-  return ip
+  const realIp = req.headers['x-real-ip']
+  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim()
+  const forwarded = req.headers['x-forwarded-for']
+  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim()
+  return req.socket.remoteAddress || ''
 }
 
 // 輔助函式：解碼中文內容，避免亂碼
@@ -37,6 +37,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
+    const ip = getIp(req)
+    await new Promise<void>((resolve, reject) => {
+      limiter.check(res, 30, `track-view:${ip}`, (error) => error ? reject(error) : resolve())
+    })
+
+    const uaHeader = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : ''
+    if (/bot|crawler|spider|scrapy|headless|curl|wget|python-requests/i.test(uaHeader)) {
+      res.status(204).end()
+      return
+    }
+
     const { page = '', referrer = '', referer = '', userAgent = '', site = '', title = '' } = (req.body || {}) as {
       page?: string
       referrer?: string
@@ -44,6 +55,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       userAgent?: string
       site?: string
       title?: string
+    }
+
+    const cleanPage = typeof page === 'string' && page.startsWith('/') ? page.slice(0, 300) : ''
+    if (!cleanPage) {
+      res.status(400).json({ ok: false, message: 'invalid page' })
+      return
     }
 
     // === 重點修改：抓取更詳細的地理位置資訊 ===
@@ -59,8 +76,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const region = safeDecode(regionRaw)
     // ===========================================
 
-    const ip = getIp(req)
-    const ua = userAgent || ((req.headers['user-agent'] as string) || '')
+    const ua = uaHeader.slice(0, 500)
     const host =
       (req.headers['x-forwarded-host'] as string)?.toLowerCase() ||
       (req.headers.host as string)?.toLowerCase() ||
@@ -73,9 +89,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     await client.create({
       _type: 'pageViewLog',
       date,
-      page,
-      title,
-      referer: referrer || referer || '',
+      page: cleanPage,
+      title: typeof title === 'string' ? title.slice(0, 200) : '',
+      referer: typeof (referrer || referer) === 'string' ? (referrer || referer).slice(0, 500) : '',
       userAgent: ua,
       host,
       ip,

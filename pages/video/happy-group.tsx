@@ -3,11 +3,19 @@
 
 import { motion } from 'framer-motion'
 import Head from 'next/head'
+import type { GetServerSideProps } from 'next'
 import NavBar from '@/components/NavBar'
 import Footer from '@/components/Footer'
 import Link from 'next/link'
+import { contentClient as sanityClient } from '@/lib/sanity.client'
+import { mediaVideosQuery, type MediaVideo } from '@/lib/queries'
+import { getYoutubeEmbedUrl } from '@/lib/youtube'
 
-export default function HappyGroup() {
+type Props = { videos: MediaVideo[] }
+
+export default function HappyGroup({videos}: Props) {
+  const storyOne = videos[0] || {title: '遇見幸福的起點', youtubeUrl: 'https://www.youtube.com/watch?v=MsldP9y4Xkg', season: 'Season 01', videoLabel: 'Teaser Video', description: '這是一段關於尋找與被尋找的旅程。在忙碌的城市節奏中，我們為你預備了一個溫暖的角落。沒有批判，只有接納；沒有壓力，只有真誠的分享。', bullets: ['輕鬆的晚餐時光', '真實的生命故事', '溫暖的陪伴關係']}
+  const storyTwo = videos[1] || {title: '生命翻轉的見證', youtubeUrl: 'https://www.youtube.com/watch?v=nLjTCSNDnGA', season: 'Season 02', videoLabel: 'Testimony', description: '每一個來到這裡的人，都帶著自己的故事。透過彼此的激勵與神的愛，我們看見無數個生命從破碎到完整，從憂愁到喜樂。這不是奇蹟，這是每天發生的真實。'}
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5F2] font-sans selection:bg-[#FDE68A] selection:text-[#1E1B4B]">
       <Head>
@@ -65,16 +73,16 @@ export default function HappyGroup() {
               <div className="relative bg-white p-3 md:p-4 rounded-sm border border-[#1E1B4B] shadow-xl transform rotate-[-2deg] transition-all duration-500 group-hover:rotate-0 group-hover:scale-[1.02]">
                 <div className="aspect-video w-full overflow-hidden rounded-sm bg-gray-100">
                   <iframe 
-                    src="https://www.youtube.com/embed/MsldP9y4Xkg" 
-                    title="幸福小組-前導片" 
+                    src={getYoutubeEmbedUrl(storyOne.youtubeUrl)} 
+                    title={storyOne.title}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
                     allowFullScreen 
                     className="w-full h-full"
                   ></iframe>
                 </div>
                 <div className="pt-3 md:pt-4 pb-1 md:pb-2 px-1 md:px-2 flex justify-between items-end">
-                  <span className="font-serif font-bold text-[#1E1B4B] text-base md:text-lg">Season 01</span>
-                  <span className="text-[10px] md:text-xs text-[#94A3B8] tracking-widest uppercase">Teaser Video</span>
+                   <span className="font-serif font-bold text-[#1E1B4B] text-base md:text-lg">{storyOne.season || 'Season 01'}</span>
+                   <span className="text-[10px] md:text-xs text-[#94A3B8] tracking-widest uppercase">{storyOne.videoLabel || 'Teaser Video'}</span>
                 </div>
               </div>
             </div>
@@ -84,13 +92,13 @@ export default function HappyGroup() {
             <div className="order-1 lg:order-2 lg:pl-10">
               <span className="text-[#F59E0B] font-bold text-5xl md:text-6xl font-serif leading-none opacity-50">01.</span>
               <h2 className="text-2xl md:text-4xl font-serif font-bold text-[#1E1B4B] mt-2 md:mt-4 mb-4 md:mb-6">
-                遇見幸福的起點
+                 {storyOne.title}
               </h2>
               <p className="text-[#475569] leading-loose text-sm md:text-lg mb-6 md:mb-8 text-justify">
-                這是一段關於尋找與被尋找的旅程。在忙碌的城市節奏中，我們為你預備了一個溫暖的角落。沒有批判，只有接納；沒有壓力，只有真誠的分享。
+                 {storyOne.description}
               </p>
               <ul className="space-y-2 md:space-y-3 mb-6 md:mb-8 text-sm md:text-base">
-                {['輕鬆的晚餐時光', '真實的生命故事', '溫暖的陪伴關係'].map(item => (
+                 {(storyOne.bullets || []).map(item => (
                   <li key={item} className="flex items-center gap-3 text-[#1E1B4B] font-medium">
                     <svg className="w-4 h-4 md:w-5 md:h-5 text-[#F59E0B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
                     {item}
@@ -113,10 +121,10 @@ export default function HappyGroup() {
             <div className="lg:pr-10 text-right lg:text-right">
               <span className="text-[#F59E0B] font-bold text-5xl md:text-6xl font-serif leading-none opacity-50">02.</span>
               <h2 className="text-2xl md:text-4xl font-serif font-bold text-[#1E1B4B] mt-2 md:mt-4 mb-4 md:mb-6">
-                生命翻轉的見證
+                 {storyTwo.title}
               </h2>
               <p className="text-[#475569] leading-loose text-sm md:text-lg mb-6 md:mb-8 text-justify lg:text-right">
-                每一個來到這裡的人，都帶著自己的故事。透過彼此的激勵與神的愛，我們看見無數個生命從破碎到完整，從憂愁到喜樂。這不是奇蹟，這是每天發生的真實。
+                 {storyTwo.description}
               </p>
               <Link href="/about/gatherings" className="inline-block border-b-2 border-[#F59E0B] text-[#1E1B4B] font-bold pb-1 hover:text-[#F59E0B] transition-colors text-sm md:text-base">
                 了解更多聚會資訊 &rarr;
@@ -130,20 +138,26 @@ export default function HappyGroup() {
               <div className="relative bg-white p-3 md:p-4 rounded-sm border border-[#1E1B4B] shadow-xl transform rotate-[2deg] transition-all duration-500 group-hover:rotate-0 group-hover:scale-[1.02]">
                 <div className="aspect-video w-full overflow-hidden rounded-sm bg-gray-100">
                   <iframe 
-                    src="https://www.youtube.com/embed/nLjTCSNDnGA" 
-                    title="幸福小組-見證" 
+                    src={getYoutubeEmbedUrl(storyTwo.youtubeUrl)} 
+                    title={storyTwo.title}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
                     allowFullScreen 
                     className="w-full h-full"
                   ></iframe>
                 </div>
                 <div className="pt-3 md:pt-4 pb-1 md:pb-2 px-1 md:px-2 flex justify-between items-end">
-                  <span className="font-serif font-bold text-[#1E1B4B] text-base md:text-lg">Season 02</span>
-                  <span className="text-[10px] md:text-xs text-[#94A3B8] tracking-widest uppercase">Testimony</span>
+                   <span className="font-serif font-bold text-[#1E1B4B] text-base md:text-lg">{storyTwo.season || 'Season 02'}</span>
+                   <span className="text-[10px] md:text-xs text-[#94A3B8] tracking-widest uppercase">{storyTwo.videoLabel || 'Testimony'}</span>
                 </div>
               </div>
             </div>
           </motion.div>
+
+          {videos.length > 2 && (
+            <div className="grid gap-8 md:grid-cols-2">
+              {videos.slice(2).map((video) => <article key={video._id} className="rounded-sm border border-[#1E1B4B] bg-white p-3 shadow-xl"><div className="aspect-video overflow-hidden rounded-sm bg-gray-100"><iframe src={getYoutubeEmbedUrl(video.youtubeUrl)} title={video.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full" /></div><div className="px-2 pb-2 pt-4"><p className="text-xs uppercase tracking-widest text-[#F59E0B]">{video.videoLabel || 'Happy Group'}</p><h2 className="mt-2 text-xl font-serif font-bold text-[#1E1B4B]">{video.title}</h2><p className="mt-3 text-sm leading-7 text-[#475569]">{video.description}</p></div></article>)}
+            </div>
+          )}
 
         </div>
 
@@ -173,4 +187,9 @@ export default function HappyGroup() {
       <Footer />
     </div>
   )
+}
+
+export const getServerSideProps: GetServerSideProps<Props> = async () => {
+  const videos = await sanityClient.fetch<MediaVideo[]>(mediaVideosQuery)
+  return {props: {videos: videos.filter((video) => video.pageKey === 'happyGroup')}}
 }

@@ -16,6 +16,9 @@ import passwordResetRequest from './passwordResetRequest'
 
 // ✅ 新增：引入主日信息的 schema
 import sundayService from './sundayService'
+import worshipSong from './worshipSong'
+import mediaVideo from './mediaVideo'
+import worshipMinistry from './worshipMinistry'
 
 export const schemaTypes = [
   event,
@@ -35,4 +38,7 @@ export const schemaTypes = [
   
   // ✅ 新增：加入到列表
   sundayService,
+  worshipSong,
+  mediaVideo,
+  worshipMinistry,
 ]

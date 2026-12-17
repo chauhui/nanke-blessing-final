@@ -1,0 +1,70 @@
+
+> church-site@0.1.0 dev
+> set HTTPS=false&&next dev
+
+  ▲ Next.js 14.2.29
+  - Local:        http://localhost:3000
+  - Environments: .env.local, .env
+
+ ✓ Starting...
+ ✓ Ready in 4.4s
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 619ms (171 modules)
+ ○ Compiling /auth/login ...
+Browserslist: browsers data (caniuse-lite) is 12 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+ ✓ Compiled /auth/login in 6.8s (424 modules)
+ ✓ Compiled in 1561ms (424 modules)
+ ○ Compiling /api/auth/[...nextauth] ...
+ ✓ Compiled /api/auth/[...nextauth] in 697ms (162 modules)
+[next-auth][warn][DEBUG_ENABLED] 
+https://next-auth.js.org/warnings#debug_enabled
+ GET /api/auth/csrf/ 200 in 2840ms
+Do not add stylesheets using next/head (see <link rel="stylesheet"> tag with href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@700&display=swap"). Use Document instead. 
+See more info here: https://nextjs.org/docs/messages/no-stylesheets-in-head-component
+ GET /auth/login/?callbackUrl=%2Fmember%2Fworship-songs%2F 200 in 12071ms
+ GET /api/auth/csrf/ 200 in 11ms
+ GET /auth/login/?callbackUrl=%2Fmember%2Fworship-songs%2F 200 in 153ms
+ GET /api/auth/csrf/ 200 in 19ms
+ GET /auth/login/?callbackUrl=%2Fmember%2Fworship-songs%2F 200 in 128ms
+ ○ Compiling / ...
+ ✓ Compiled / in 1495ms (739 modules)
+ GET / 200 in 2070ms
+ GET /api/auth/session/ 304 in 46ms
+ GET /api/auth/session/ 304 in 38ms
+ ✓ Compiled /api/track-view in 177ms (193 modules)
+ POST /api/track-view/ 200 in 1114ms
+ POST /api/track-view/ 200 in 1748ms
+ GET /api/auth/csrf/ 200 in 20ms
+ GET /_next/data/development/auth/login.json?callbackUrl=%2Fmember 200 in 176ms
+ GET /api/auth/providers/ 200 in 14ms
+ GET /api/auth/csrf/ 200 in 14ms
+ POST /api/track-view/ 200 in 1311ms
+ POST /api/auth/callback/credentials/ 200 in 1261ms
+ GET /api/auth/session/ 200 in 16ms
+ ✓ Compiled /member in 488ms (749 modules)
+ GET /api/auth/session/ 200 in 29ms
+ GET /member/ 307 in 970ms
+ ○ Compiling /member/resources ...
+ ✓ Compiled /member/resources in 558ms (754 modules)
+ GET /api/auth/session/ 200 in 33ms
+ GET /member/resources/ 200 in 1735ms
+ GET /api/auth/session/ 200 in 13ms
+ GET /api/auth/session/ 200 in 34ms
+ POST /api/track-view/ 200 in 1037ms
+ POST /api/track-view/ 200 in 1042ms
+ ✓ Compiled /member/worship-songs in 486ms (758 modules)
+ GET /api/auth/session/ 200 in 24ms
+ GET /_next/data/development/member/worship-songs.json 200 in 1334ms
+ POST /api/track-view/ 200 in 1293ms
+ GET /api/auth/csrf/ 304 in 13ms
+ POST /api/auth/signout/ 200 in 17ms
+ GET / 200 in 174ms
+ GET /api/auth/session/ 200 in 16ms
+ GET /api/auth/session/ 304 in 39ms
+ POST /api/track-view/ 200 in 1097ms
+ POST /api/track-view/ 200 in 1100ms
+ GET /api/auth/csrf/ 200 in 11ms
+ GET /_next/data/development/auth/login.json?callbackUrl=%2Fmember 200 in 78ms
+ POST /api/track-view/ 200 in 1213ms

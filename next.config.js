@@ -10,8 +10,8 @@ const baseCSP = [
   "img-src 'self' data: https:",
   "font-src 'self' https://fonts.gstatic.com data:",
   `connect-src 'self' https://*.sanity.io https://www.googletagmanager.com https://*.google-analytics.com https://region1.google-analytics.com https://www.googleapis.com https://accounts.google.com https://apidata.googleusercontent.com ${
-    isProd ? "" : "http://localhost:3000"
-  } https:`,
+     isProd ? "" : "http://localhost:3000"
+   }`,
   "frame-src https://calendar.google.com https://*.google.com https://www.youtube.com https://www.youtube-nocookie.com",
   "media-src 'self'",
   "base-uri 'self'",
@@ -28,7 +28,10 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()" },
   { key: "X-DNS-Prefetch-Control", value: "on" },
-  { key: "X-XSS-Protection", value: "1; mode=block" }
+  { key: "X-XSS-Protection", value: "1; mode=block" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Origin-Agent-Cluster", value: "?1" },
+  ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : [])
 ];
 
 const nextConfig = {

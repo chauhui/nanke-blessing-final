@@ -1,7 +1,7 @@
 export const MEMBER_ROLES = ['member', 'coworker', 'groupLeader', 'elder'] as const
 
 export type MemberRole = (typeof MEMBER_ROLES)[number]
-export type MemberPageKey = 'resources' | 'sundayService' | 'groupReport'
+export type MemberPageKey = 'resources' | 'sundayService' | 'groupReport' | 'worshipSongs'
 
 export const MEMBER_ROLE_LABELS: Record<MemberRole, string> = {
   member: '一般會員',
@@ -14,6 +14,7 @@ export const DEFAULT_MEMBER_PAGE_LEVELS: Record<MemberPageKey, MemberRole> = {
   resources: 'member',
   sundayService: 'member',
   groupReport: 'groupLeader',
+  worshipSongs: 'groupLeader',
 }
 
 const MEMBER_ROLE_RANK: Record<MemberRole, number> = {

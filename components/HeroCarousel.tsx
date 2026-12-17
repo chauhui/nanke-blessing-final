@@ -103,12 +103,12 @@ export default function HeroCarousel({ slides }: Props) {
         .animate-marquee {
           display: flex;
           width: max-content;
-          animation: marquee 60s linear infinite;
+           animation: marquee 120s linear infinite;
         }
 
         @media (max-width: 768px) {
           .animate-marquee {
-            animation-duration: 40s;
+             animation-duration: 80s;
           }
         }
 

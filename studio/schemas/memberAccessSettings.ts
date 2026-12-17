@@ -36,6 +36,14 @@ export default defineType({
       initialValue: 'groupLeader',
       validation: (Rule) => Rule.required(),
     }),
+    defineField({
+      name: 'worshipSongs',
+      title: '敬拜歌單最低等級',
+      type: 'string',
+      options: { list: roleOptions, layout: 'radio' },
+      initialValue: 'groupLeader',
+      validation: (Rule) => Rule.required(),
+    }),
   ],
   preview: {
     prepare: () => ({ title: '會友專區權限設定' }),

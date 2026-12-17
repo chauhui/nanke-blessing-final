@@ -3,10 +3,17 @@
 
 import { motion } from 'framer-motion'
 import Head from 'next/head'
+import type { GetServerSideProps } from 'next'
 import NavBar from '@/components/NavBar'
 import Footer from '@/components/Footer'
+import { contentClient as sanityClient } from '@/lib/sanity.client'
+import { mediaVideosQuery, type MediaVideo } from '@/lib/queries'
+import { getYoutubeEmbedUrl } from '@/lib/youtube'
 
-export default function ChurchIntro() {
+type Props = { videos: MediaVideo[] }
+
+export default function ChurchIntro({videos}: Props) {
+  const currentVideo = videos[0] || {youtubeUrl: 'https://www.youtube.com/watch?v=Lzjs1mX6qmI', title: '南科福氣教會 簡介影片', videoLabel: 'Watch Our Story'}
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F5F2] font-sans selection:bg-[#C7D2FE] selection:text-[#1E1B4B]">
       <Head>
@@ -65,8 +72,8 @@ export default function ChurchIntro() {
               className="relative w-full aspect-video max-w-5xl mx-auto shadow-2xl shadow-black/50 rounded-sm overflow-hidden border border-[#44403C]"
             >
               <iframe 
-                src="https://www.youtube.com/embed/Lzjs1mX6qmI" 
-                title="Church Intro Video" 
+                 src={getYoutubeEmbedUrl(currentVideo.youtubeUrl)} 
+                 title={currentVideo.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
                 allowFullScreen 
                 className="w-full h-full"
@@ -75,12 +82,26 @@ export default function ChurchIntro() {
 
             {/* 影片下方說明 */}
             <div className="text-center mt-12">
-              <p className="text-[#A8A29E] text-sm tracking-widest uppercase mb-2">Watch Our Story</p>
-              <h3 className="text-white text-xl md:text-2xl font-serif">南科福氣教會 簡介影片</h3>
+               <p className="text-[#A8A29E] text-sm tracking-widest uppercase mb-2">{currentVideo.videoLabel || 'Watch Our Story'}</p>
+               <h3 className="text-white text-xl md:text-2xl font-serif">{currentVideo.title}</h3>
             </div>
 
           </div>
         </section>
+
+        {videos.length > 1 && (
+          <section className="bg-[#F7F5F2] py-16 md:py-24">
+            <div className="container mx-auto px-6 lg:px-12">
+              <div className="mb-10 flex items-end justify-between gap-4">
+                <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#B45309]">More stories</p><h2 className="mt-2 text-3xl font-serif font-bold text-[#1E1B4B]">更多教會影片</h2></div>
+                <span className="text-sm text-[#64748B]">{videos.length - 1} 部</span>
+              </div>
+              <div className="grid gap-6 md:grid-cols-2">
+                {videos.slice(1).map((video) => <article key={video._id} className="overflow-hidden rounded-sm border border-[#D4C5B5] bg-white shadow-sm"><div className="aspect-video bg-[#1C1917]"><iframe src={getYoutubeEmbedUrl(video.youtubeUrl)} title={video.title} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full" /></div><div className="p-5"><p className="text-xs uppercase tracking-widest text-[#B45309]">{video.videoLabel || 'Church Story'}</p><h3 className="mt-2 text-xl font-serif font-bold text-[#1E1B4B]">{video.title}</h3></div></article>)}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* --- Section 3: 雜誌專訪排版 (修正重點) --- */}
         <section className="py-16 md:py-32 container mx-auto px-6 lg:px-12">
@@ -147,4 +168,9 @@ export default function ChurchIntro() {
       <Footer />
     </div>
   )
+}
+
+export const getServerSideProps: GetServerSideProps<Props> = async () => {
+  const videos = await sanityClient.fetch<MediaVideo[]>(mediaVideosQuery)
+  return {props: {videos: videos.filter((video) => video.pageKey === 'churchIntro')}}
 }

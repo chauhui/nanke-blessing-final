@@ -41,7 +41,7 @@ async function getAccessState(userId: string, sessionAuthVersion: number): Promi
       { userId }
     ),
     client.fetch<Partial<Record<MemberPageKey, string>> | null>(
-      `*[_type == "memberAccessSettings" && _id == "memberAccessSettings"][0]{resources, sundayService, groupReport}`
+      `*[_type == "memberAccessSettings" && _id == "memberAccessSettings"][0]{resources, sundayService, groupReport, worshipSongs}`
     ),
   ])
 
@@ -52,6 +52,7 @@ async function getAccessState(userId: string, sessionAuthVersion: number): Promi
     resources: normalizeMemberRole(settings?.resources || DEFAULT_MEMBER_PAGE_LEVELS.resources),
     sundayService: normalizeMemberRole(settings?.sundayService || DEFAULT_MEMBER_PAGE_LEVELS.sundayService),
     groupReport: normalizeMemberRole(settings?.groupReport || DEFAULT_MEMBER_PAGE_LEVELS.groupReport),
+    worshipSongs: normalizeMemberRole(settings?.worshipSongs || DEFAULT_MEMBER_PAGE_LEVELS.worshipSongs),
   }
 
   return {
@@ -62,6 +63,7 @@ async function getAccessState(userId: string, sessionAuthVersion: number): Promi
       resources: hasMinimumRole(role, minimumLevels.resources),
       sundayService: hasMinimumRole(role, minimumLevels.sundayService),
       groupReport: hasMinimumRole(role, minimumLevels.groupReport),
+      worshipSongs: hasMinimumRole(role, minimumLevels.worshipSongs),
     },
   }
 }
@@ -92,6 +94,23 @@ export async function authorizeMemberPage(ctx: GetServerSidePropsContext, page: 
   return { allowed: true as const, access }
 }
 
+export async function authorizeMemberDashboard(ctx: GetServerSidePropsContext) {
+  const session = await getSession(ctx)
+
+  if (!session?.user?.id) {
+    return {
+      allowed: false as const,
+      redirect: `/auth/login?callbackUrl=${encodeURIComponent(ctx.resolvedUrl)}`,
+    }
+  }
+
+  const access = await getAccessState(session.user.id, session.user.authVersion || 1)
+  if (!access) return { allowed: false as const, redirect: '/auth/login?error=SessionExpired' }
+  if (access.mustChangePassword) return { allowed: false as const, redirect: '/member/change-password' }
+
+  return { allowed: true as const, access, name: session.user.name || session.user.email || '會友' }
+}
+
 export async function getMemberApiAccess(
   req: NextApiRequest,
   res: NextApiResponse,
@@ -118,5 +137,5 @@ export async function getMemberLandingPath(ctx: GetServerSidePropsContext) {
   if (access.pageAccess.resources) return '/member/resources'
   if (access.pageAccess.sundayService) return '/member/sunday-service'
   if (access.pageAccess.groupReport) return '/member/group-report'
-  return '/member/forbidden'
+  return '/member'
 }

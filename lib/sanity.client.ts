@@ -22,6 +22,7 @@ const baseClient = createClient(config)
 export const sanityClient = baseClient
 export const client = baseClient
 export const sanity = baseClient
+export const contentClient = baseClient.withConfig({ useCdn: false })
 export default baseClient
 
 const builder = imageUrlBuilder(baseClient)

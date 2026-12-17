@@ -10,6 +10,75 @@ import {structure} from './deskStructure'
 
 // 行動裝置左側清單可捲動（不使用 JSX）
 function MobileScrollPatch(props: LayoutProps) {
+  React.useEffect(() => {
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches
+    if (!isTouchDevice) return
+
+    let scrollElement: HTMLElement | null = null
+    let startX = 0
+    let previousY = 0
+
+    const findScrollElement = (target: EventTarget | null) => {
+      let element = target instanceof HTMLElement ? target : null
+
+      while (element && element !== document.body) {
+        const style = window.getComputedStyle(element)
+        const canScroll = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1
+        if (canScroll) return element
+        element = element.parentElement
+      }
+
+      const candidates = document.querySelectorAll<HTMLElement>(
+        '[data-ui="ScrollContainer"], [data-ui="PaneContent"], [data-testid="pane"]'
+      )
+      return Array.from(candidates).find((candidate) => candidate.scrollHeight > candidate.clientHeight + 1) || null
+    }
+
+    const onTouchStart = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      if (!touch) return
+
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) {
+        scrollElement = null
+        return
+      }
+
+      scrollElement = findScrollElement(event.target)
+      startX = touch.clientX
+      previousY = touch.clientY
+    }
+
+    const onTouchMove = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      if (!touch || !scrollElement) return
+
+      const deltaX = touch.clientX - startX
+      const deltaY = touch.clientY - previousY
+      if (Math.abs(deltaY) <= Math.abs(deltaX)) return
+
+      scrollElement.scrollTop -= deltaY
+      previousY = touch.clientY
+      event.preventDefault()
+    }
+
+    const clearScrollElement = () => {
+      scrollElement = null
+    }
+
+    document.addEventListener('touchstart', onTouchStart, {capture: true, passive: true})
+    document.addEventListener('touchmove', onTouchMove, {capture: true, passive: false})
+    document.addEventListener('touchend', clearScrollElement, {capture: true})
+    document.addEventListener('touchcancel', clearScrollElement, {capture: true})
+
+    return () => {
+      document.removeEventListener('touchstart', onTouchStart, true)
+      document.removeEventListener('touchmove', onTouchMove, true)
+      document.removeEventListener('touchend', clearScrollElement, true)
+      document.removeEventListener('touchcancel', clearScrollElement, true)
+    }
+  }, [])
+
   const css = `
     @media (pointer: coarse), (max-width: 767px) {
       #sanity,

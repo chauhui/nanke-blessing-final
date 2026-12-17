@@ -1,0 +1,13 @@
+
+> church-site-studio@0.1.0 dev
+> sanity dev
+
+[32m√[39m Checking configuration files...
+- Starting dev server
+[2m下午3:12:06[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m Re-optimizing dependencies because vite config has changed
+[32m√[39m Starting dev server
+Sanity Studio using vite@8.3.2 ready in 1919ms and running at http://localhost:3333/
+[2m下午3:12:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [optimizer] bundling dependencies...
+[2m下午3:12:17[22m [31m[1m[vite][22m[39m [31m[2m(client)[22m[39m [31merror while updating dependencies:
+Error: EPERM: operation not permitted, rename 'D:\church-site\studio\node_modules\.sanity\vite\deps_temp_1cfc990f' -> 'D:\church-site\studio\node_modules\.sanity\vite\deps'[39m
+[2m下午3:12:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mdeskStructure.tsx[22m

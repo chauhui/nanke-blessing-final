@@ -54,6 +54,7 @@ export default function NavBar() {
   
   // ✅ 更新這裡：加入主日信息
   const memberLinks: MemberNavLink[] = status === 'authenticated' ? [
+    ...(['groupLeader', 'elder'].includes((session?.user as any)?.role) ? [{ name: '敬拜歌單', href: '/member/worship-songs', current: pathname === '/member/worship-songs', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> }] : []),
     { name: '資源中心', href: '/member/resources', current: pathname === '/member/resources', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '主日信息', href: '/member/sunday-service', current: pathname === '/member/sunday-service', icon: <VideoIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '小組長回報系統', href: '/member/group-report', current: pathname === '/member/group-report', icon: <GroupReportIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
@@ -164,8 +165,8 @@ export default function NavBar() {
                   </Link>
                 ))}
               </div>
-            </div>
-            
+             </div>
+
             <Link href="/event-registration" onClick={() => setMobileMenuOpen(false)} className="block text-lg font-bold text-[#1E1B4B] border-b border-[#F1F5F9] py-3">活動報名</Link>
             <Link href="/meal" onClick={() => setMobileMenuOpen(false)} className="block text-lg font-bold text-[#1E1B4B] border-b border-[#F1F5F9] py-3">愛宴系統</Link>
             

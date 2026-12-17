@@ -65,3 +65,61 @@ export type MemberResource = {
   fileSize?: number
   mimeType?: string
 }
+
+export const worshipSongsQuery = groq`
+*[_type == "worshipSong"]
+| order(ministry asc, title asc) {
+  _id,
+  title,
+  "ministry": ministry->title,
+  album,
+  theme,
+  tags,
+  summary,
+  classificationBasis,
+  verificationStatus,
+  youtubeUrl,
+  youtubeThumbnail
+}
+`
+
+export type WorshipSong = {
+  _id: string
+  title: string
+  ministry: string
+  album?: string
+  theme?: string
+  tags?: string[]
+  summary?: string
+  classificationBasis?: string
+  verificationStatus?: string
+  youtubeUrl?: string
+  youtubeThumbnail?: string
+}
+
+export const mediaVideosQuery = groq`
+*[_type == "mediaVideo" && isPublished != false]
+| order(pageKey asc, order asc) {
+  _id,
+  pageKey,
+  title,
+  youtubeUrl,
+  season,
+  videoLabel,
+  description,
+  bullets,
+  order
+}
+`
+
+export type MediaVideo = {
+  _id: string
+  pageKey: 'churchIntro' | 'happyGroup'
+  title: string
+  youtubeUrl: string
+  season?: string
+  videoLabel?: string
+  description?: string
+  bullets?: string[]
+  order?: number
+}

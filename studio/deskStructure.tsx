@@ -126,6 +126,69 @@ export const structure = (S: any) => {
         .defaultOrdering([{ field: 'order', direction: 'asc' }, { field: '_createdAt', direction: 'desc' }])
     )
 
+  const worshipSongListItem = S.listItem()
+    .title('敬拜詩歌')
+    .id('worship-song-list')
+    .child(
+      S.list()
+        .id('worship-song-groups')
+        .title('敬拜詩歌')
+        .items([
+          S.listItem()
+            .id('worship-song-all')
+            .title('全部歌曲')
+            .child(
+              S.documentTypeList('worshipSong')
+                .id('worship-song-type-list')
+                .title('全部歌曲')
+                .defaultOrdering([{field: 'ministry', direction: 'asc'}, {field: 'title', direction: 'asc'}])
+            ),
+          S.divider(),
+          S.listItem()
+            .id('worship-ministry-list')
+            .title('事工管理與歌曲')
+            .child(
+              S.documentTypeList('worshipMinistry')
+                .id('worship-ministry-type-list')
+                .title('事工管理與歌曲')
+                .defaultOrdering([{field: 'order', direction: 'asc'}, {field: 'title', direction: 'asc'}])
+                .child((ministryId: string) =>
+                  S.list()
+                    .id(`worship-ministry-detail-${ministryId}`)
+                    .title('事工')
+                    .items([
+                      S.listItem()
+                        .id(`worship-ministry-edit-${ministryId}`)
+                        .title('編輯事工')
+                        .child(S.document().schemaType('worshipMinistry').documentId(ministryId)),
+                      S.listItem()
+                        .id(`worship-ministry-songs-${ministryId}`)
+                        .title('這個事工的歌曲')
+                        .child(
+                          S.documentList()
+                            .id(`worship-ministry-song-list-${ministryId}`)
+                            .title('這個事工的歌曲')
+                            .schemaType('worshipSong')
+                            .filter('_type == "worshipSong" && ministry._ref == $ministryId')
+                            .params({ministryId})
+                            .defaultOrdering([{field: 'title', direction: 'asc'}])
+                        ),
+                    ])
+                )
+            ),
+        ])
+    )
+
+  const mediaVideoListItem = S.listItem()
+    .title('影音平台影片')
+    .id('media-video-list')
+    .child(
+      S.documentTypeList('mediaVideo')
+        .id('media-video-type-list')
+        .title('影音平台影片')
+        .defaultOrdering([{field: 'pageKey', direction: 'asc'}, {field: 'order', direction: 'asc'}])
+    )
+
   const memberListItem = S.listItem()
     .title('成員')
     .id('member-list')
@@ -231,6 +294,8 @@ export const structure = (S: any) => {
       memberResourceListItem,
       // ★ 生命見證
       testimonyListItem,
+      worshipSongListItem,
+      mediaVideoListItem,
       S.divider(),
       memberListItem,
       S.divider(),

@@ -125,7 +125,7 @@ export default defineConfig({
   title: 'Church Site',
   projectId: 'von9yh08',
   dataset: 'production',
-  basePath: '/studio',
+  basePath: '/',
   theme: balancedTheme,
   studio: { components: { layout: MobileScrollPatch } },
   plugins: [

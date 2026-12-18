@@ -33,7 +33,6 @@ function SongCard({song, index}: {song: WorshipSong; index: number}) {
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-[#ded8cc] bg-[#fffdf8] p-5 shadow-[0_12px_35px_-28px_rgba(31,41,36,.8)] transition duration-300 hover:-translate-y-1 hover:border-[#b77a45] hover:shadow-[0_20px_45px_-25px_rgba(93,61,34,.35)]">
       {song.youtubeThumbnail && <div className="-mx-5 -mt-5 mb-5 aspect-video overflow-hidden bg-[#e9e1d4]"><img src={song.youtubeThumbnail} alt={`${song.title} 影片縮圖`} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /></div>}
-      <div className="absolute right-0 top-0 h-20 w-20 rounded-bl-[4rem] bg-[#f3eadc] transition-colors group-hover:bg-[#e9d8c0]" />
       <div className="relative flex items-start justify-between gap-4">
         <span className="font-mono text-xs tracking-[.16em] text-[#a18669]">{String(index + 1).padStart(3, '0')}</span>
         {song.theme && <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${themeClass}`}>{song.theme}</span>}

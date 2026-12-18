@@ -9,15 +9,15 @@ import { authorizeMemberPage } from '@/lib/member-access'
 type Props = { songs: WorshipSong[] }
 
 const themeColors: Record<string, string> = {
-  '尊崇與讚美': 'bg-amber-50 text-amber-800 border-amber-200',
-  '信心與盼望': 'bg-sky-50 text-sky-800 border-sky-200',
-  '神的愛與恩典': 'bg-rose-50 text-rose-800 border-rose-200',
-  '禱告與渴慕': 'bg-violet-50 text-violet-800 border-violet-200',
-  '聖靈與更新': 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  '救贖與福音': 'bg-red-50 text-red-800 border-red-200',
-  '復興與使命': 'bg-orange-50 text-orange-800 border-orange-200',
-  '節期與特殊聚會': 'bg-indigo-50 text-indigo-800 border-indigo-200',
-  '生命與成長': 'bg-lime-50 text-lime-800 border-lime-200',
+  '尊崇敬拜': 'bg-amber-50 text-amber-800 border-amber-200',
+  '神的愛、恩典與感謝': 'bg-rose-50 text-rose-800 border-rose-200',
+  '十字架、救贖與福音': 'bg-red-50 text-red-800 border-red-200',
+  '信心、倚靠與平安': 'bg-sky-50 text-sky-800 border-sky-200',
+  '禱告、渴慕與親近神': 'bg-violet-50 text-violet-800 border-violet-200',
+  '聖靈、更新與醫治': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  '奉獻委身與生命成長': 'bg-lime-50 text-lime-800 border-lime-200',
+  '教會合一與彼此相愛': 'bg-teal-50 text-teal-800 border-teal-200',
+  '復興、宣教與使命': 'bg-orange-50 text-orange-800 border-orange-200',
 }
 
 function SearchIcon() {
@@ -43,7 +43,7 @@ function SongCard({song, index}: {song: WorshipSong; index: number}) {
         {song.album && <p className="truncate"><span className="mr-2 text-[10px] font-bold tracking-wider text-[#a65f36]">專輯</span>{song.album}</p>}
       </div>
       <div className="mt-5 flex items-center justify-between border-t border-[#eee8dd] pt-4">
-        <span className="text-xs text-[#9a9b91]">{song.verificationStatus || '待查核'}</span>
+        <span className="text-xs text-[#9a9b91]">{song.verificationStatus || '待查核'}{song.verificationLevel ? ` · ${song.verificationLevel}` : ''}{song.occasionTags?.length ? ` · ${song.occasionTags.join('、')}` : ''}</span>
         {song.youtubeUrl && <a href={song.youtubeUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#a65f36] no-underline hover:text-[#734329]"><PlayIcon />觀看</a>}
       </div>
     </article>

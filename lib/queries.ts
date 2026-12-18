@@ -78,6 +78,8 @@ export const worshipSongsQuery = groq`
   summary,
   classificationBasis,
   verificationStatus,
+  verificationLevel,
+  occasionTags,
   youtubeUrl,
   youtubeThumbnail
 }
@@ -93,6 +95,8 @@ export type WorshipSong = {
   summary?: string
   classificationBasis?: string
   verificationStatus?: string
+  verificationLevel?: string
+  occasionTags?: string[]
   youtubeUrl?: string
   youtubeThumbnail?: string
 }

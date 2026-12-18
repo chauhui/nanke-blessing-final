@@ -1,16 +1,31 @@
 import {defineField, defineType} from 'sanity'
 
 const themes = [
-  '尊崇與讚美',
-  '信心與盼望',
-  '神的愛與恩典',
-  '禱告與渴慕',
-  '聖靈與更新',
-  '救贖與福音',
-  '復興與使命',
-  '節期與特殊聚會',
-  '生命與成長',
+  '尊崇敬拜',
+  '神的愛、恩典與感謝',
+  '十字架、救贖與福音',
+  '信心、倚靠與平安',
+  '禱告、渴慕與親近神',
+  '聖靈、更新與醫治',
+  '奉獻委身與生命成長',
+  '教會合一與彼此相愛',
+  '復興、宣教與使命',
   '待人工分類',
+]
+
+const occasionTags = [
+  '聖誕',
+  '復活節',
+  '聖餐',
+  '洗禮',
+  '婚禮',
+  '安息禮拜',
+  '母親節／家庭',
+  '兒少',
+  '青年',
+  '小組',
+  '宣教主日',
+  '跨年／感恩',
 ]
 
 export default defineType({
@@ -28,6 +43,25 @@ export default defineType({
       options: {list: themes.map((value) => ({title: value, value}))},
     }),
     defineField({name: 'tags', title: '標籤', type: 'array', of: [{type: 'string'}]}),
+    defineField({
+      name: 'occasionTags',
+      title: '使用情境標籤',
+      type: 'array',
+      of: [{type: 'string'}],
+      options: {list: occasionTags.map((value) => ({title: value, value}))},
+    }),
+    defineField({
+      name: 'verificationLevel',
+      title: '查核等級',
+      type: 'string',
+      options: {
+        list: [
+          {title: 'A 歌詞確認', value: 'A'},
+          {title: 'B 歌名明確', value: 'B'},
+          {title: 'C 待複核', value: 'C'},
+        ],
+      },
+    }),
     defineField({name: 'summary', title: '摘要／備註', type: 'text', rows: 3}),
     defineField({name: 'classificationBasis', title: '分類依據', type: 'text', rows: 3}),
     defineField({

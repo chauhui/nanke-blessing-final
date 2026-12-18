@@ -101,7 +101,7 @@ export default function NavBar() {
                 return <li key={l.name} className="h-full flex items-center"><Link href={l.href} className={linkBaseClass} style={{ textDecoration: 'none' }}>{l.name}{underlineAnimation}</Link></li>
               })}
             </ul>
-            <Link href="/donate" className="ml-2 px-4 py-2 bg-[#1E1B4B] text-white text-[16px] font-medium tracking-wide hover:bg-[#B45309] hover:shadow-lg transition-all duration-300 rounded-sm shadow-md no-underline">
+            <Link href="/donate" className="ml-2 border border-[#1E1B4B] px-4 py-2 text-[16px] font-medium tracking-wide text-[#1E1B4B] transition-all duration-300 hover:bg-[#1E1B4B] hover:text-white hover:shadow-lg rounded-sm no-underline">
               線上奉獻
             </Link>
           </div>

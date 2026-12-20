@@ -143,6 +143,15 @@ export const structure = (S: any) => {
                 .title('全部歌曲')
                 .defaultOrdering([{field: 'ministry', direction: 'asc'}, {field: 'title', direction: 'asc'}])
             ),
+          S.listItem()
+            .id('worship-setlist-list')
+            .title('會員歌單（依帳號）')
+            .child(
+              S.documentTypeList('worshipSetlist')
+                .id('worship-setlist-type-list')
+                .title('會員歌單（依帳號）')
+                .defaultOrdering([{field: 'updatedAt', direction: 'desc'}])
+            ),
           S.divider(),
           S.listItem()
             .id('worship-ministry-list')

@@ -13,6 +13,8 @@ const themes = [
   '待人工分類',
 ]
 
+const flowTags = ['開場歡呼', '尊崇敬拜', '回應奉獻', '差遣祝福']
+
 const occasionTags = [
   '聖誕',
   '復活節',
@@ -62,6 +64,20 @@ export default defineType({
         ],
       },
     }),
+    defineField({
+      name: 'flowTags',
+      title: '敬拜流程標籤',
+      type: 'array',
+      of: [{type: 'string'}],
+      options: {list: flowTags.map((value) => ({title: value, value}))},
+    }),
+    defineField({
+      name: 'musicalKey',
+      title: '調性',
+      type: 'string',
+      options: {list: ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'].map((value) => ({title: `${value} 調`, value}))},
+    }),
+    defineField({name: 'tempoBpm', title: '速度 BPM', type: 'number'}),
     defineField({name: 'summary', title: '摘要／備註', type: 'text', rows: 3}),
     defineField({name: 'classificationBasis', title: '分類依據', type: 'text', rows: 3}),
     defineField({

@@ -19,6 +19,7 @@ import sundayService from './sundayService'
 import worshipSong from './worshipSong'
 import mediaVideo from './mediaVideo'
 import worshipMinistry from './worshipMinistry'
+import worshipSetlist from './worshipSetlist'
 
 export const schemaTypes = [
   event,
@@ -35,10 +36,11 @@ export const schemaTypes = [
   memberResource,
   memberAccessSettings,
   passwordResetRequest,
-  
+
   // ✅ 新增：加入到列表
   sundayService,
   worshipSong,
   mediaVideo,
   worshipMinistry,
+  worshipSetlist,
 ]

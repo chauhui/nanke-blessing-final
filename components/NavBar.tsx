@@ -58,6 +58,7 @@ export default function NavBar() {
     { name: '資源中心', href: '/member/resources', current: pathname === '/member/resources', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '主日信息', href: '/member/sunday-service', current: pathname === '/member/sunday-service', icon: <VideoIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '小組長回報系統', href: '/member/group-report', current: pathname === '/member/group-report', icon: <GroupReportIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
+    ...(((session?.user as any)?.role === 'elder' || (session?.user as any)?.isAdmin) ? [{ name: '網站管理', href: '/member/admin', current: pathname === '/member/admin', icon: <UserIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> }] : []),
     { name: '登出', href: '#', onClick: async (e: React.MouseEvent) => { e.preventDefault(); await signOut({ callbackUrl: '/' }) }, className: 'text-red-600 hover:bg-red-50', icon: <LogoutIcon className="w-4 h-4 mr-2 inline" /> }
   ] : [
     { name: '會員登入', href: '/auth/login?callbackUrl=/member', icon: <UserIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },

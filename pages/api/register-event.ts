@@ -1,6 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { createClient } from '@sanity/client';
 import rateLimit from '../../lib/rate-limit';
+import { randomUUID } from 'crypto';
+import { ensureTables, query } from '@/lib/db';
 
 // Initialize rate limiter
 const limiter = rateLimit({
@@ -133,34 +135,24 @@ export default async function handler(
       });
     }
 
-    // 儲存到 Sanity
-    const registration = {
-      _type: 'registration',
-      event: {
-        _type: 'reference',
-        _ref: eventId,
-      },
-      name,
-      email,
-      ...(phone && { phone }),
-      ...(note && { note }),
-      registeredAt: new Date().toISOString(),
-    };
-
-    console.log('Creating registration:', registration);
-    
-    // 使用 Sanity 的 createMutation 來創建記錄
-    const result = await client.create(registration);
+    // 報名資料存 Neon（個資不進公開 dataset）；活動存在性仍查 Sanity
+    await ensureTables();
+    const registrationId = `registration.${randomUUID()}`;
+    await query(
+      `INSERT INTO event_registrations (id, event_id, name, email, phone, note)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [registrationId, eventId, name, email, phone || '', note || '']
+    );
+    const result = { _id: registrationId };
     
     if (!result) {
-      console.error('Failed to create registration:', registration);
+      console.error('Failed to create registration:', result);
       return res.status(500).json({ 
         message: 'Failed to create registration',
         error: 'No result from Sanity'
       });
     }
 
-    console.log('Registration successful:', result);
     return res.status(200).json({ 
       message: 'Registration successful',
       registrationId: result._id

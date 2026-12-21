@@ -1,14 +1,6 @@
 import type {NextApiRequest, NextApiResponse} from 'next'
-import {createClient} from '@sanity/client'
 import {getMemberApiAccess} from '@/lib/member-access'
-
-const client = createClient({
-  projectId: process.env.SANITY_PROJECT_ID || process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
-  dataset: process.env.SANITY_DATASET || process.env.NEXT_PUBLIC_SANITY_DATASET || 'production',
-  apiVersion: '2024-06-01',
-  useCdn: false,
-  token: process.env.SANITY_API_TOKEN || process.env.SANITY_WRITE_TOKEN,
-})
+import {ensureTables, query, queryOne} from '@/lib/db'
 
 const MAX_SONGS = 200
 
@@ -19,17 +11,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const userId = auth.session.user.id
-  const docId = `worshipSetlist-${userId}`
+  await ensureTables()
 
   if (req.method === 'GET') {
-    const doc = await client.fetch<{songIds?: string[]; favoriteIds?: string[]; songMeta?: unknown[]} | null>(
-      `*[_type == "worshipSetlist" && _id == $docId][0]{songIds, favoriteIds, songMeta}`,
-      {docId}
+    const doc = await queryOne<{song_ids: string[]; favorite_ids: string[]; song_meta: unknown[]}>(
+      `SELECT song_ids, favorite_ids, song_meta FROM worship_setlists WHERE user_id = $1`,
+      [userId]
     )
     return res.status(200).json({
-      songIds: Array.isArray(doc?.songIds) ? doc.songIds : [],
-      favoriteIds: Array.isArray(doc?.favoriteIds) ? doc.favoriteIds : [],
-      songMeta: Array.isArray(doc?.songMeta) ? doc.songMeta : [],
+      songIds: Array.isArray(doc?.song_ids) ? doc.song_ids : [],
+      favoriteIds: Array.isArray(doc?.favorite_ids) ? doc.favorite_ids : [],
+      songMeta: Array.isArray(doc?.song_meta) ? doc.song_meta : [],
     })
   }
 
@@ -62,26 +54,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     ) {
       return res.status(400).json({error: 'invalid payload'})
     }
-    const existing = await client.fetch<{songIds?: string[]; favoriteIds?: string[]; songMeta?: unknown[]} | null>(
-      `*[_type == "worshipSetlist" && _id == $docId][0]{songIds, favoriteIds, songMeta}`,
-      {docId}
+    const existing = await queryOne<{song_ids: string[]; favorite_ids: string[]; song_meta: unknown[]}>(
+      `SELECT song_ids, favorite_ids, song_meta FROM worship_setlists WHERE user_id = $1`,
+      [userId]
     )
     const songIds = Array.from(
-      new Set(valid(body.songIds) ? body.songIds : existing?.songIds || [])
+      new Set(valid(body.songIds) ? body.songIds : existing?.song_ids || [])
     )
     const favoriteIds = Array.from(
-      new Set(valid(body.favoriteIds) ? body.favoriteIds : existing?.favoriteIds || [])
+      new Set(valid(body.favoriteIds) ? body.favoriteIds : existing?.favorite_ids || [])
     )
-    const songMeta = validMeta(body.songMeta) ? (body.songMeta as unknown[]) : existing?.songMeta || []
-    await client.createOrReplace({
-      _id: docId,
-      _type: 'worshipSetlist',
-      userId,
-      songIds,
-      favoriteIds,
-      songMeta,
-      updatedAt: new Date().toISOString(),
-    })
+    const songMeta = validMeta(body.songMeta) ? (body.songMeta as unknown[]) : existing?.song_meta || []
+    await query(
+      `INSERT INTO worship_setlists (user_id, song_ids, favorite_ids, song_meta, updated_at)
+       VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, now())
+       ON CONFLICT (user_id) DO UPDATE SET
+         song_ids = EXCLUDED.song_ids, favorite_ids = EXCLUDED.favorite_ids,
+         song_meta = EXCLUDED.song_meta, updated_at = now()`,
+      [userId, JSON.stringify(songIds), JSON.stringify(favoriteIds), JSON.stringify(songMeta)]
+    )
     return res.status(200).json({songIds, favoriteIds, songMeta})
   }
 

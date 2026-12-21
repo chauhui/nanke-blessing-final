@@ -3,6 +3,7 @@ import { getSession } from 'next-auth/react'
 import { getServerSession } from 'next-auth/next'
 import { createClient } from '@sanity/client'
 import { authOptions } from '@/lib/auth-options'
+import { ensureTables, queryOne } from '@/lib/db'
 import {
   DEFAULT_MEMBER_PAGE_LEVELS,
   hasMinimumRole,
@@ -22,6 +23,7 @@ const client = createClient({
 type CurrentMember = {
   _id: string
   isApproved: boolean
+  isAdmin: boolean
   role?: string
   authVersion?: number
   mustChangePassword?: boolean
@@ -29,22 +31,41 @@ type CurrentMember = {
 
 export type MemberAccessState = {
   role: MemberRole
+  isAdmin: boolean
   pageAccess: Record<MemberPageKey, boolean>
   minimumLevels: Record<MemberPageKey, MemberRole>
   mustChangePassword: boolean
 }
 
 async function getAccessState(userId: string, sessionAuthVersion: number): Promise<MemberAccessState | null> {
-  const [user, settings] = await Promise.all([
-    client.fetch<CurrentMember | null>(
-      `*[_type == "userRegistration" && _id == $userId][0]{_id, isApproved, role, authVersion, mustChangePassword}`,
-      { userId }
+  await ensureTables()
+  const [userRow, settings] = await Promise.all([
+    queryOne<{
+      id: string
+      is_approved: boolean
+      role: string | null
+      auth_version: number | null
+      is_admin: boolean | null
+      must_change_password: boolean | null
+    }>(
+      `SELECT id, is_approved, role, auth_version, must_change_password, is_admin FROM users WHERE id = $1`,
+      [userId]
     ),
     client.fetch<Partial<Record<MemberPageKey, string>> | null>(
       `*[_type == "memberAccessSettings" && _id == "memberAccessSettings"][0]{resources, sundayService, groupReport, worshipSongs}`
     ),
   ])
 
+  const user: CurrentMember | null = userRow
+    ? {
+          _id: userRow.id,
+          isApproved: userRow.is_approved,
+          isAdmin: userRow.is_admin === true,
+          role: userRow.role ?? undefined,
+        authVersion: userRow.auth_version ?? undefined,
+        mustChangePassword: userRow.must_change_password ?? undefined,
+      }
+    : null
   if (!user || user.isApproved !== true || (user.authVersion || 1) !== sessionAuthVersion) return null
 
   const role = normalizeMemberRole(user.role)
@@ -57,6 +78,7 @@ async function getAccessState(userId: string, sessionAuthVersion: number): Promi
 
   return {
     role,
+    isAdmin: user.isAdmin,
     mustChangePassword: user.mustChangePassword === true,
     minimumLevels,
     pageAccess: {

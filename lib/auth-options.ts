@@ -1,41 +1,44 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
-import { createClient } from "next-sanity";
+import { ensureTables, queryOne } from "@/lib/db";
 import type { User } from "next-auth";
 import { normalizeMemberRole } from "@/lib/member-roles";
 
-/** ================== Sanity ================== */
-// 兼容兩種環境變數名稱：SANITY_API_TOKEN 與 SANITY_WRITE_TOKEN
-const SANITY_TOKEN =
-  process.env.SANITY_API_TOKEN || process.env.SANITY_WRITE_TOKEN || "";
-
-const sanityClient = createClient({
-  projectId: process.env.SANITY_PROJECT_ID!,
-  dataset: process.env.SANITY_DATASET || "production",
-  apiVersion: "2023-05-03",
-  useCdn: false,
-  token: SANITY_TOKEN, // 必須帶 token 才能讀到受保護文件（含密碼雜湊）
-});
-
-/** =============== Credentials.authorize =============== */
+/** =============== Credentials.authorize（Neon users 表） =============== */
 // 必須回傳 { id, email, name, ... }
 async function authorize(credentials: Record<string, string> | undefined): Promise<User | null> {
   if (!credentials?.email || !credentials?.password) return null;
 
-  const user = await sanityClient.fetch<{
-    _id: string;
+  await ensureTables();
+  const row = await queryOne<{
+    id: string;
     email: string;
     name: string;
-    isApproved: boolean;
-    role?: string;
-    authVersion?: number;
-    mustChangePassword?: boolean;
-    password: string; // 雜湊
-  } | null>(
-    `*[_type=="userRegistration" && lower(email)==$email][0]`,
-    { email: credentials.email.trim().toLowerCase() }
+    is_approved: boolean;
+    role: string | null;
+    is_admin: boolean | null;
+    auth_version: number | null;
+    must_change_password: boolean | null;
+    password_hash: string;
+  }>(
+    `SELECT id, email, name, is_approved, role, is_admin, auth_version, must_change_password, password_hash
+       FROM users WHERE lower(email) = $1 LIMIT 1`,
+    [credentials.email.trim().toLowerCase()]
   );
+  const user = row
+    ? {
+        _id: row.id,
+        email: row.email,
+        name: row.name,
+        isApproved: row.is_approved,
+        role: row.role ?? undefined,
+        isAdmin: row.is_admin === true,
+        authVersion: row.auth_version ?? undefined,
+        mustChangePassword: row.must_change_password ?? undefined,
+        password: row.password_hash,
+      }
+    : null;
 
   if (!user) return null;                       // 查無帳號 → 交給 NextAuth 顯示「帳密錯誤」
   const ok = await compare(credentials.password, user.password);
@@ -50,6 +53,7 @@ async function authorize(credentials: Record<string, string> | undefined): Promi
     // 自訂欄位（若前端/回呼要用）
     isApproved: user.isApproved,
     role: normalizeMemberRole(user.role),
+    isAdmin: user.isAdmin === true,
     authVersion: user.authVersion ?? 1,
     mustChangePassword: user.mustChangePassword === true,
   } as unknown as User;
@@ -101,6 +105,7 @@ export const authOptions: NextAuthOptions = {
         token.name = (user as any).name;
         token.isApproved = (user as any).isApproved === true;
         token.role = normalizeMemberRole((user as any).role);
+        token.isAdmin = (user as any).isAdmin === true;
         token.authVersion = (user as any).authVersion ?? 1;
         token.mustChangePassword = (user as any).mustChangePassword === true;
       }
@@ -116,6 +121,7 @@ export const authOptions: NextAuthOptions = {
         name: token.name as string,
         isApproved: token.isApproved === true,
         role: normalizeMemberRole(token.role),
+        isAdmin: token.isAdmin === true,
         authVersion: token.authVersion ?? 1,
         mustChangePassword: token.mustChangePassword === true,
       } as any;

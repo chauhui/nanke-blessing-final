@@ -7,8 +7,6 @@ import NavBar from '@/components/NavBar'
 import Footer from '@/components/Footer'
 import { authorizeMemberPage } from '@/lib/member-access'
 
-// 以命名匯入的方式取出 Sanity client
-import { client as sanityClient } from '@/lib/sanity.client'
 
 interface MemberReport {
   memberId: string
@@ -47,9 +45,9 @@ function GroupReport() {
   useEffect(() => {
     async function fetchGroups() {
       try {
-        const data: { _id: string; name: string }[] = await sanityClient.fetch(
-          `*[_type == "group"]{ _id, name }`
-        )
+        const response = await fetch('/api/group-report/options')
+        if (!response.ok) throw new Error('options failed')
+        const { groups: data }: { groups: { _id: string; name: string }[] } = await response.json()
         setGroupList(data)
         if (data.length) setGroupId(data[0]._id)
       } catch (err) {
@@ -68,10 +66,9 @@ function GroupReport() {
         return
       }
       try {
-        const memberDocs: { _id: string; name: string }[] = await sanityClient.fetch(
-          `*[_type == "member" && $groupId in groups[]._ref]{ _id, name }`,
-          { groupId }
-        )
+        const response = await fetch(`/api/group-report/options?groupId=${encodeURIComponent(groupId)}`)
+        if (!response.ok) throw new Error('options failed')
+        const { members: memberDocs }: { members: { _id: string; name: string }[] } = await response.json()
         setReports(
           memberDocs.map((m) => ({
             memberId: m._id,

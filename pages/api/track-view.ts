@@ -2,6 +2,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createClient } from '@sanity/client'
 import rateLimit from '@/lib/rate-limit'
+import { ensureTables, query } from '@/lib/db'
 
 const client = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!,
@@ -85,22 +86,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const date = new Date().toISOString().slice(0, 10)
 
-    // 寫入資料庫
-    await client.create({
-      _type: 'pageViewLog',
-      date,
-      page: cleanPage,
-      title: typeof title === 'string' ? title.slice(0, 200) : '',
-      referer: typeof (referrer || referer) === 'string' ? (referrer || referer).slice(0, 500) : '',
-      userAgent: ua,
-      host,
-      ip,
-      // 這裡寫入新的地理位置欄位
-      country: countryCode,
-      region: region,
-      city: city, 
-      createdAt: new Date().toISOString(),
-    })
+    // 寫入 Neon（原 pageViewLog 含 IP/地理位置，屬個資，不可留在公開 dataset）
+    await ensureTables()
+    await query(
+      `INSERT INTO page_views (view_date, page, title, referer, user_agent, host, ip, country, region, city)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        date,
+        cleanPage,
+        typeof title === 'string' ? title.slice(0, 200) : '',
+        typeof (referrer || referer) === 'string' ? (referrer || referer).slice(0, 500) : '',
+        ua,
+        host,
+        ip,
+        countryCode,
+        region,
+        city,
+      ]
+    )
 
     res.status(200).json({ ok: true })
   } catch (err: any) {

@@ -14,7 +14,6 @@ const cards = [
 ] as const
 
 export default function MemberIndex({name, access}: Props) {
-  const availableCards = cards.filter((card) => access.pageAccess[card.key])
   const showAdmin = access.role === 'elder' || access.isAdmin
   const roleLabel = MEMBER_ROLE_LABELS[access.role as MemberRole]
 
@@ -35,10 +34,14 @@ export default function MemberIndex({name, access}: Props) {
           </section>
 
           <section className="mt-10">
-            <div className="mb-5 flex items-end justify-between gap-4"><div><p className="text-xs font-bold tracking-[.25em] text-[#a65f36]">YOUR DESK</p><h2 className="mt-2 font-serif text-3xl text-[#26382f]">今天要前往哪裡？</h2></div><span className="text-sm text-[#8d9188]">{availableCards.length + (showAdmin ? 1 : 0)} 項可用功能</span></div>
-            <div className="grid gap-4 md:grid-cols-2">
-              {showAdmin && <a href="/member/admin" className="group relative overflow-hidden rounded-2xl border border-[#ded8cc] bg-[#fffdf8] p-6 no-underline shadow-[0_12px_35px_-28px_rgba(31,41,36,.8)] transition duration-300 hover:-translate-y-1 hover:border-[#b77a45] hover:shadow-[0_22px_45px_-25px_rgba(93,61,34,.28)]"><span className="absolute left-0 top-0 h-full w-1.5 bg-[#8a6a3b]" /><div className="flex items-start justify-between gap-5"><div><h3 className="text-xl font-semibold text-[#26382f] group-hover:text-[#a65f36]">網站管理</h3><p className="mt-3 max-w-md text-sm leading-7 text-[#7b8179]">會員審核、會友名單、奉獻紀錄與小組回報（限長老／管理員）。</p></div><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3eadc] text-lg text-[#a65f36] transition group-hover:bg-[#a65f36] group-hover:text-white">→</span></div></a>}
-              {availableCards.map((card) => <a key={card.key} href={card.href} className="group relative overflow-hidden rounded-2xl border border-[#ded8cc] bg-[#fffdf8] p-6 no-underline shadow-[0_12px_35px_-28px_rgba(31,41,36,.8)] transition duration-300 hover:-translate-y-1 hover:border-[#b77a45] hover:shadow-[0_22px_45px_-25px_rgba(93,61,34,.28)]"><span className={`absolute left-0 top-0 h-full w-1.5 ${card.accent}`} /><div className="flex items-start justify-between gap-5"><div><h3 className="text-xl font-semibold text-[#26382f] group-hover:text-[#a65f36]">{card.title}</h3><p className="mt-3 max-w-md text-sm leading-7 text-[#7b8179]">{card.description}</p></div><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3eadc] text-lg text-[#a65f36] transition group-hover:bg-[#a65f36] group-hover:text-white">→</span></div></a>)}
+             <div className="mb-5 flex items-end justify-between gap-4"><div><p className="text-xs font-bold tracking-[.25em] text-[#a65f36]">YOUR DESK</p><h2 className="mt-2 font-serif text-3xl text-[#26382f]">今天要前往哪裡？</h2></div><span className="text-sm text-[#8d9188]">{cards.length + (showAdmin ? 1 : 0)} 項功能</span></div>
+             <div className="grid gap-4 md:grid-cols-2">
+               {showAdmin && <a href="/member/admin" className="group relative overflow-hidden rounded-2xl border border-[#ded8cc] bg-[#fffdf8] p-6 no-underline shadow-[0_12px_35px_-28px_rgba(31,41,36,.8)] transition duration-300 hover:-translate-y-1 hover:border-[#b77a45] hover:shadow-[0_22px_45px_-25px_rgba(93,61,34,.28)]"><span className="absolute left-0 top-0 h-full w-1.5 bg-[#8a6a3b]" /><div className="flex items-start justify-between gap-5"><div><h3 className="text-xl font-semibold text-[#26382f] group-hover:text-[#a65f36]">網站管理</h3><p className="mt-3 max-w-md text-sm leading-7 text-[#7b8179]">會員審核、會友名單、奉獻紀錄與小組回報（限長老／管理員）。</p></div><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3eadc] text-lg text-[#a65f36] transition group-hover:bg-[#a65f36] group-hover:text-white">→</span></div></a>}
+               {cards.map((card) => {
+                 const allowed = access.pageAccess[card.key]
+                 const content = <><span className={`absolute left-0 top-0 h-full w-1.5 ${card.accent}`} /><div className="flex items-start justify-between gap-5"><div><h3 className="text-xl font-semibold text-[#26382f]">{card.title}{!allowed && <span className="ml-2 text-sm font-normal text-[#a5a69d]">（尚無權限）</span>}</h3><p className="mt-3 max-w-md text-sm leading-7 text-[#7b8179]">{card.description}</p></div><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3eadc] text-lg text-[#a65f36]">{allowed ? '→' : '🔒'}</span></div></>
+                 return allowed ? <a key={card.key} href={card.href} className="group relative overflow-hidden rounded-2xl border border-[#ded8cc] bg-[#fffdf8] p-6 no-underline shadow-[0_12px_35px_-28px_rgba(31,41,36,.8)] transition duration-300 hover:-translate-y-1 hover:border-[#b77a45] hover:shadow-[0_22px_45px_-25px_rgba(93,61,34,.28)]">{content}</a> : <div key={card.key} aria-disabled="true" className="relative overflow-hidden rounded-2xl border border-[#e5e1d9] bg-[#f6f4ef] p-6 opacity-70">{content}</div>
+               })}
             </div>
           </section>
         </div>

@@ -13,6 +13,7 @@ type MemberNavLink = {
   icon: React.ReactNode
   onClick?: (event: React.MouseEvent) => Promise<void>
   className?: string
+  disabled?: boolean
 }
 
 // --- 圖示元件 ---
@@ -53,11 +54,12 @@ export default function NavBar() {
   const videoLinks = [{ name: '教會簡介', href: '/video/church-intro' }, { name: '幸福小組花絮', href: '/video/happy-group' }]
   
   // ✅ 更新這裡：加入主日信息
+  const canLead = ['groupLeader', 'elder'].includes((session?.user as any)?.role)
   const memberLinks: MemberNavLink[] = status === 'authenticated' ? [
-    ...(['groupLeader', 'elder'].includes((session?.user as any)?.role) ? [{ name: '敬拜歌單', href: '/member/worship-songs', current: pathname === '/member/worship-songs', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> }] : []),
+    { name: '敬拜歌單', href: '/member/worship-songs', disabled: !canLead, current: pathname === '/member/worship-songs', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '資源中心', href: '/member/resources', current: pathname === '/member/resources', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '主日信息', href: '/member/sunday-service', current: pathname === '/member/sunday-service', icon: <VideoIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
-    { name: '小組長回報系統', href: '/member/group-report', current: pathname === '/member/group-report', icon: <GroupReportIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
+    { name: '小組長回報系統', href: '/member/group-report', disabled: !canLead, current: pathname === '/member/group-report', icon: <GroupReportIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     ...(((session?.user as any)?.role === 'elder' || (session?.user as any)?.isAdmin) ? [{ name: '網站管理', href: '/member/admin', current: pathname === '/member/admin', icon: <UserIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> }] : []),
     { name: '登出', href: '#', onClick: async (e: React.MouseEvent) => { e.preventDefault(); await signOut({ callbackUrl: '/' }) }, className: 'text-red-600 hover:bg-red-50', icon: <LogoutIcon className="w-4 h-4 mr-2 inline" /> }
   ] : [
@@ -182,12 +184,10 @@ export default function NavBar() {
                    <div key={link.name}>
                      {link.onClick ? (
                        <a href="#" onClick={(e) => { e.preventDefault(); link.onClick?.(e as any); setMobileMenuOpen(false); }} className="flex items-center py-2 px-3 text-sm font-medium text-[#475569] hover:text-[#B45309]">
-                         {link.icon} {link.name}
+                          {link.icon} {link.name}
                        </a>
                      ) : (
-                       <Link href={link.href} onClick={() => setMobileMenuOpen(false)} className="flex items-center py-2 px-3 text-sm text-[#475569] font-medium hover:text-[#B45309]">
-                         {link.icon} {link.name}
-                       </Link>
+                        link.disabled ? <span className="flex items-center py-2 px-3 text-sm text-[#b5b5ae] font-medium">{link.icon} {link.name}（無權限）</span> : <Link href={link.href} onClick={() => setMobileMenuOpen(false)} className="flex items-center py-2 px-3 text-sm text-[#475569] font-medium hover:text-[#B45309]">{link.icon} {link.name}</Link>
                      )}
                    </div>
                 ))}

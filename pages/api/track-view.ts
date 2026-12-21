@@ -44,8 +44,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     })
 
     const uaHeader = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : ''
-    if (/bot|crawler|spider|scrapy|headless|curl|wget|python-requests/i.test(uaHeader)) {
-      res.status(204).end()
+    // 機器人/工具造訪直接略過不寫入，減少垃圾資料（與管理頁統計判定一致）
+    const BOT_UA = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|pingdom|uptimerobot|monitor|curl|wget|python-requests|axios|node-fetch|go-http|java|okhttp|scrapy|selenium|puppeteer|playwright|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegram|discordbot|preview/i
+    if (!uaHeader.trim() || BOT_UA.test(uaHeader)) {
+      res.status(200).json({ ok: true, skipped: true })
       return
     }
 
@@ -56,6 +58,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       userAgent?: string
       site?: string
       title?: string
+    }
+
+    if (typeof userAgent === 'string' && userAgent.trim() && BOT_UA.test(userAgent)) {
+      res.status(200).json({ ok: true, skipped: true })
+      return
     }
 
     const cleanPage = typeof page === 'string' && page.startsWith('/') ? page.slice(0, 300) : ''

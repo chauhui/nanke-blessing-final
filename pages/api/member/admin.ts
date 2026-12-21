@@ -1,7 +1,8 @@
 // pages/api/member/admin.ts
 // 網站內管理 API（敏感資料遷移 Neon 後的管理介面）
 // 權限：僅限 elder 角色或 users.is_admin = true，其餘 403。
-// GET  -> { users, members, donations, groupReports, groups }
+// GET  -> { users, members, donations, groupReports, groupReportsTotal, groups, stats }
+//   ?reportsLimit=N 小組回報筆數上限（預設 1000，範圍 1–1000）
 // POST -> { action, ... } actions:
 //   approveUser / rejectUser(confirm:true) / setRole / setApproved / deleteUser
 //   upsertMember / deleteMember / deleteDonation
@@ -35,6 +36,23 @@ type AdminUser = {
   created_at: string
 }
 
+
+// 真人造訪判定：user_agent 非空且不含機器人/工具關鍵字（ILIKE 任一命中即排除）
+const humanUa = (col: string) =>
+  `(${col} IS NOT NULL AND btrim(${col}) <> '' AND NOT (${col} ILIKE ANY (ARRAY['%bot%', '%crawl%', '%spider%', '%slurp%', '%headless%', '%lighthouse%', '%pagespeed%', '%pingdom%', '%uptimerobot%', '%monitor%', '%curl%', '%wget%', '%python-requests%', '%axios%', '%node-fetch%', '%go-http%', '%java%', '%okhttp%', '%scrapy%', '%selenium%', '%puppeteer%', '%playwright%', '%facebookexternalhit%', '%twitterbot%', '%linkedinbot%', '%whatsapp%', '%telegram%', '%discordbot%', '%preview%'])))`
+
+// 地區判定：僅計台灣與未知地區（未知多為本機/無地理資訊）；
+// 國外造訪多為偽裝瀏覽器 UA 的機器人，統計預設排除
+const taiwanOrUnknown = (col: string) =>
+  `(${col} IS NULL OR btrim(${col}) = '' OR upper(btrim(${col})) = 'TW')`
+
+const foreignVisit = (col: string) =>
+  `(${col} IS NOT NULL AND btrim(${col}) <> '' AND upper(btrim(${col})) <> 'TW')`
+
+// 真人造訪 = UA 非機器人 且 地區為台灣/未知
+const humanVisit = (uaCol: string, countryCol: string) =>
+  `(${humanUa(uaCol)} AND ${taiwanOrUnknown(countryCol)})`
+
 const str = (value: unknown, max = 200): string =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
 
@@ -65,7 +83,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     if (req.method === 'GET') {
-      const [users, members, donations, groupReports, groups] = await Promise.all([
+      const todayExpr = `(now() AT TIME ZONE 'Asia/Taipei')::date`
+      const reportsLimitRaw = Number(
+        Array.isArray(req.query.reportsLimit) ? req.query.reportsLimit[0] : req.query.reportsLimit
+      )
+      const reportsLimit = Number.isFinite(reportsLimitRaw)
+        ? Math.min(1000, Math.max(1, Math.floor(reportsLimitRaw)))
+        : 1000
+      const [users, members, donations, groupReports, groupReportsTotal, groups, totals, daily, topPages, topReferers, countries, cities] = await Promise.all([
         query<AdminUser>(
           `SELECT id, name, email, phone, role, is_approved, is_admin,
                   must_change_password, created_at
@@ -82,13 +107,67 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         ),
         query(
           `SELECT id, title, report_date, group_id, group_name, submitted_by, reports
-           FROM group_reports ORDER BY report_date DESC LIMIT 100`
+           FROM group_reports ORDER BY report_date DESC LIMIT $1`,
+          [reportsLimit]
+        ),
+        queryOne<{ total: number }>(
+          `SELECT count(*)::int AS total FROM group_reports`
         ),
         sanity
           .fetch<Array<{ _id: string; name: string }>>(
             `*[_type == "group"] | order(name asc) { _id, name }`
           )
           .catch(() => [] as Array<{ _id: string; name: string }>),
+        queryOne<{ total: number; today: number; last7: number; last30: number; bots_excluded: number; excluded_bots: number; excluded_foreign: number }>(
+          `SELECT count(*)::int AS total,
+                  count(*) FILTER (WHERE view_date = ${todayExpr})::int AS today,
+                  count(*) FILTER (WHERE view_date > ${todayExpr} - 7)::int AS last7,
+                  count(*) FILTER (WHERE view_date > ${todayExpr} - 30)::int AS last30,
+                  (SELECT count(*)::int FROM page_views WHERE NOT ${humanVisit('user_agent', 'country')}) AS bots_excluded,
+                  (SELECT count(*)::int FROM page_views WHERE NOT ${humanUa('user_agent')}) AS excluded_bots,
+                  (SELECT count(*)::int FROM page_views
+                    WHERE ${humanUa('user_agent')} AND ${foreignVisit('country')}) AS excluded_foreign
+           FROM page_views
+           WHERE ${humanVisit('user_agent', 'country')}`
+        ),
+        query<{ date: string; count: number }>(
+          `SELECT to_char(d.day, 'YYYY-MM-DD') AS date,
+                  count(pv.id)::int AS count
+           FROM generate_series(${todayExpr} - 29, ${todayExpr}, interval '1 day') AS d(day)
+           LEFT JOIN page_views pv ON pv.view_date = d.day::date AND ${humanVisit('pv.user_agent', 'pv.country')}
+           GROUP BY d.day ORDER BY d.day`
+        ),
+        query<{ page: string; title: string; count: number }>(
+          `SELECT page, max(title) AS title, count(*)::int AS count
+           FROM page_views
+           WHERE view_date > ${todayExpr} - 30 AND ${humanVisit('user_agent', 'country')}
+           GROUP BY page ORDER BY count DESC, page LIMIT 15`
+        ),
+        query<{ referer: string; count: number }>(
+          `SELECT CASE WHEN referer IS NULL OR btrim(referer) = '' THEN '直接造訪'
+                       ELSE referer END AS referer,
+                  count(*)::int AS count
+           FROM page_views
+           WHERE view_date > ${todayExpr} - 30 AND ${humanVisit('user_agent', 'country')}
+           GROUP BY 1 ORDER BY count DESC, referer LIMIT 10`
+        ),
+        query<{ country: string; count: number }>(
+          `SELECT CASE WHEN country IS NULL OR btrim(country) = '' THEN '未知'
+                       ELSE country END AS country,
+                  count(*)::int AS count
+           FROM page_views
+           WHERE view_date > ${todayExpr} - 30 AND ${humanVisit('user_agent', 'country')}
+           GROUP BY 1 ORDER BY count DESC, country LIMIT 10`
+        ),
+        query<{ city: string; region: string; country: string; count: number }>(
+          `SELECT CASE WHEN city IS NULL OR btrim(city) = '' THEN '未知' ELSE city END AS city,
+                  CASE WHEN region IS NULL OR btrim(region) = '' THEN '' ELSE region END AS region,
+                  CASE WHEN country IS NULL OR btrim(country) = '' THEN '未知' ELSE country END AS country,
+                  count(*)::int AS count
+           FROM page_views
+           WHERE view_date > ${todayExpr} - 30 AND ${humanVisit('user_agent', 'country')}
+           GROUP BY 1, 2, 3 ORDER BY count DESC, city LIMIT 15`
+        ),
       ])
       // submitted_by 是 user id，補上姓名方便顯示
       const nameById = new Map(users.map((u) => [u.id, u.name]))
@@ -100,7 +179,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           ...report,
           submittedByName: nameById.get(report.submitted_by) || report.submitted_by || '',
         })),
+        groupReportsTotal: groupReportsTotal?.total ?? groupReports.length,
         groups,
+        stats: {
+          total: totals?.total ?? 0,
+          today: totals?.today ?? 0,
+          last7: totals?.last7 ?? 0,
+          last30: totals?.last30 ?? 0,
+          daily,
+          topPages,
+          topReferers,
+          countries,
+          cities,
+          botsExcluded: totals?.bots_excluded ?? 0,
+          excludedBots: totals?.excluded_bots ?? 0,
+          excludedForeign: totals?.excluded_foreign ?? 0,
+        },
       })
     }
 

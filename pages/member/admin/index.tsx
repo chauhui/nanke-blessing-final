@@ -36,17 +36,34 @@ type GroupReport = {
   id: string
   title: string
   report_date: string
+  group_id?: string
   group_name: string | null
   submittedByName: string
   reports: Array<Record<string, any>>
 }
 type Group = { _id: string; name: string }
+type Stats = {
+  total: number
+  today: number
+  last7: number
+  last30: number
+  daily: Array<{ date: string; count: number }>
+  topPages: Array<{ page: string; title: string; count: number }>
+  topReferers: Array<{ referer: string; count: number }>
+  countries: Array<{ country: string; count: number }>
+  cities?: Array<{ city: string; region: string; country: string; count: number }>
+  botsExcluded?: number
+  excludedBots?: number
+  excludedForeign?: number
+}
 type AdminData = {
   users: AdminUser[]
   members: Member[]
   donations: Donation[]
   groupReports: GroupReport[]
+  groupReportsTotal?: number
   groups: Group[]
+  stats?: Stats
 }
 
 const TABS = [
@@ -54,6 +71,7 @@ const TABS = [
   { key: 'members', label: '會友名單' },
   { key: 'donations', label: '奉獻紀錄' },
   { key: 'reports', label: '小組回報' },
+  { key: 'stats', label: '流量統計' },
 ] as const
 type TabKey = (typeof TABS)[number]['key']
 
@@ -77,6 +95,9 @@ export default function MemberAdminPage() {
   const [memberQuery, setMemberQuery] = useState('')
   const [editing, setEditing] = useState<Member | null>(null)
   const [openReport, setOpenReport] = useState<string | null>(null)
+  const [reportGroup, setReportGroup] = useState('')
+  const [reportQuery, setReportQuery] = useState('')
+  const [reportVisible, setReportVisible] = useState(30)
 
   const load = useCallback(async () => {
     setError('')
@@ -136,6 +157,27 @@ export default function MemberAdminPage() {
         (member.email || '').toLowerCase().includes(keyword)
     )
   }, [data, memberQuery])
+  const reportGroupOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const report of data?.groupReports || []) {
+      const name = report.group_name || report.title
+      if (name) names.add(name)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'zh-TW'))
+  }, [data])
+  const filteredReports = useMemo(() => {
+    const keyword = reportQuery.trim().toLowerCase()
+    return (data?.groupReports || []).filter((report) => {
+      const groupLabel = report.group_name || report.title || ''
+      if (reportGroup && groupLabel !== reportGroup) return false
+      if (!keyword) return true
+      return (
+        groupLabel.toLowerCase().includes(keyword) ||
+        (report.title || '').toLowerCase().includes(keyword) ||
+        (report.submittedByName || '').toLowerCase().includes(keyword)
+      )
+    })
+  }, [data, reportGroup, reportQuery])
   const donationTotal = useMemo(
     () => (data?.donations || []).reduce((sum, item) => sum + Number(item.amount || 0), 0),
     [data]
@@ -380,9 +422,34 @@ export default function MemberAdminPage() {
 
           {data && tab === 'reports' && (
             <section className="mt-6">
-              <p className="text-sm text-[#7b8179]">最近 {data.groupReports.length} 份回報</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <select
+                  aria-label="依小組篩選"
+                  value={reportGroup}
+                  onChange={(event) => { setReportGroup(event.target.value); setReportVisible(30) }}
+                  className={`${inputClass} sm:max-w-[220px]`}
+                >
+                  <option value="">全部小組</option>
+                  {reportGroupOptions.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+                <input
+                  value={reportQuery}
+                  onChange={(event) => { setReportQuery(event.target.value); setReportVisible(30) }}
+                  placeholder="搜尋提交者或小組"
+                  className={`${inputClass} sm:max-w-sm`}
+                />
+              </div>
+              <p className="mt-3 text-sm text-[#7b8179]">
+                共 {(data.groupReportsTotal ?? data.groupReports.length).toLocaleString()} 份回報
+                {filteredReports.length !== data.groupReports.length
+                  ? `，篩選後 ${filteredReports.length} 份`
+                  : ''}
+                ，顯示 {Math.min(reportVisible, filteredReports.length)} 份
+              </p>
               <ul className="mt-3 space-y-2">
-                {data.groupReports.map((report) => {
+                {filteredReports.slice(0, reportVisible).map((report) => {
                   const open = openReport === report.id
                   const memberName = (ref: string) =>
                     data.members.find((member) => member.id === ref)?.name || ref
@@ -425,7 +492,25 @@ export default function MemberAdminPage() {
                   )
                 })}
               </ul>
+              {filteredReports.length === 0 && (
+                <p className="mt-4 text-sm text-[#7b8179]">沒有符合條件的回報。</p>
+              )}
+              {reportVisible < filteredReports.length && (
+                <div className="mt-4 text-center">
+                  <button
+                    type="button"
+                    className={btnGhost}
+                    onClick={() => setReportVisible((prev) => prev + 30)}
+                  >
+                    顯示更多（剩 {filteredReports.length - reportVisible} 份）
+                  </button>
+                </div>
+              )}
             </section>
+          )}
+
+          {data && tab === 'stats' && (
+            <StatsSection stats={data.stats} />
           )}
         </div>
       </main>
@@ -444,6 +529,80 @@ export default function MemberAdminPage() {
         />
       )}
     </div>
+  )
+}
+
+function StatsSection({ stats }: { stats?: Stats }) {
+  if (!stats) return <p className="mt-6 text-sm text-[#7b8179]">尚無流量資料。</p>
+  const maxDaily = Math.max(1, ...stats.daily.map((d) => d.count))
+  const cards = [
+    { label: '總瀏覽', value: stats.total },
+    { label: '今日', value: stats.today },
+    { label: '近 7 天', value: stats.last7 },
+    { label: '近 30 天', value: stats.last30 },
+  ]
+  const rankList = (
+    title: string,
+    rows: Array<{ label: string; sub?: string; count: number }>
+  ) => (
+    <div className="rounded-2xl border border-[#eee8dd] bg-white px-4 py-4">
+      <h3 className="text-sm font-bold tracking-wider text-[#a65f36]">{title}</h3>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-[#7b8179]">近 30 天無資料</p>
+      ) : (
+        <ol className="mt-3 space-y-2">
+          {rows.map((row, index) => (
+            <li key={`${row.label}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0">
+                <span className="mr-2 font-bold text-[#b77a45]">{index + 1}</span>
+                <span className="break-all font-medium text-[#26382f]">{row.label}</span>
+                {row.sub ? <span className="block truncate pl-6 text-xs text-[#8d9188]">{row.sub}</span> : null}
+              </span>
+              <span className="shrink-0 font-semibold text-[#58665e]">{row.count.toLocaleString()}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+  return (
+    <section className="mt-6 space-y-4">
+      <p className="text-sm text-[#7b8179]">以下統計僅計台灣真人造訪，已排除機器人 {(stats.excludedBots ?? stats.botsExcluded ?? 0).toLocaleString()} 筆、國外造訪 {(stats.excludedForeign ?? 0).toLocaleString()} 筆（多為偽裝機器人）。</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {cards.map((card) => (
+          <div key={card.label} className="rounded-2xl border border-[#eee8dd] bg-white px-4 py-4 text-center">
+            <p className="text-xs font-bold tracking-wider text-[#a65f36]">{card.label}</p>
+            <p className="mt-1 text-2xl font-bold text-[#26382f]">{card.value.toLocaleString()}</p>
+          </div>
+        ))}
+      </div>
+      <div className="rounded-2xl border border-[#eee8dd] bg-white px-4 py-4">
+        <h3 className="text-sm font-bold tracking-wider text-[#a65f36]">近 30 天每日瀏覽</h3>
+        <div className="mt-4 flex h-36 items-end gap-[3px]" role="img" aria-label="近30天每日瀏覽長條圖">
+          {stats.daily.map((day) => (
+            <div key={day.date} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${day.date}：${day.count}`}>
+              <span className="text-[9px] leading-none text-[#8d9188]">{day.count > 0 ? day.count : ''}</span>
+              <div
+                className="w-full rounded-t bg-[#b77a45]"
+                style={{ height: `${Math.max(day.count > 0 ? 4 : 1, (day.count / maxDaily) * 110)}px` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex justify-between text-[11px] text-[#8d9188]">
+          <span>{stats.daily[0]?.date.slice(5)}</span>
+          <span>{stats.daily[stats.daily.length - 1]?.date.slice(5)}</span>
+        </div>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {rankList('熱門頁面（近 30 天）', stats.topPages.map((r) => ({ label: r.title || r.page, sub: r.title ? r.page : undefined, count: r.count })))}
+        <div className="space-y-4">
+          {rankList('流量來源（近 30 天）', stats.topReferers.map((r) => ({ label: r.referer, count: r.count })))}
+          {rankList('國家分布（近 30 天）', stats.countries.map((r) => ({ label: r.country, count: r.count })))}
+          {rankList('城市分布（近 30 天）', (stats.cities ?? []).map((r) => ({ label: r.city, sub: [r.region, r.country].filter(Boolean).join(' · ') || undefined, count: r.count })))}
+        </div>
+      </div>
+    </section>
   )
 }
 

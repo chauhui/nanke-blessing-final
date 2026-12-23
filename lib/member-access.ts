@@ -130,7 +130,7 @@ export async function authorizeMemberDashboard(ctx: GetServerSidePropsContext) {
   if (!access) return { allowed: false as const, redirect: '/auth/login?error=SessionExpired' }
   if (access.mustChangePassword) return { allowed: false as const, redirect: '/member/change-password' }
 
-  return { allowed: true as const, access, name: session.user.name || session.user.email || '會友' }
+  return { allowed: true as const, access, uid: session.user.id, name: session.user.name || session.user.email || '會友' }
 }
 
 export async function getMemberApiAccess(

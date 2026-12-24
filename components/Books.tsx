@@ -15,7 +15,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  const [m,month]=useState(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,7))
  const [d,set]=useState<State>(),[tab,page]=useState(home),[msg,say]=useState(''),[e,form]=useState(defaults(m)),[q,search]=useState(''),[cash,c]=useState(''),[bank,b]=useState(''),[ledger,account]=useState(''),[busy,wait]=useState(false)
  const [base,initial]=useState<Line[]>([])
- const lock=useRef(false),prev=useRef<{tab:string,m:string,q:string,y:number}[]>([])
+ const lock=useRef(false),poll=useRef<symbol|null>(null),prev=useRef<{tab:string,m:string,q:string,y:number}[]>([])
  const [other,compare]=useState<Book>(),[more,expand]=useState(false)
  const go=(t:string,back=false)=>{if(!back&&t!==tab)prev.current.push({tab,m,q,y:window.scrollY})
  const old=back?prev.current.pop():undefined
@@ -30,10 +30,14 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  return ()=>{window.removeEventListener('books-back',back);window.removeEventListener('beforeunload',warn)}
  })
  const run=async(op='read',extra:object={},auto=false)=>{
- if(lock.current)return
- lock.current=true;if(!auto)wait(true)
+ if(lock.current||(auto&&poll.current))return
+ // A foreground action supersedes any in-flight poll. The server checks the submitted revision.
+ const ticket=auto?Symbol():null
+ poll.current=ticket
+ if(!auto){lock.current=true;wait(true)}
  try{
  const r=await call(demo,{op,m,rev:auto||op!=='read'?d?.rev:-1,owner:d?.owner,duties:d?.duties,role:d?.role||new URLSearchParams(location.search).get('duty'),history:d?.history,...extra})
+ if(auto&&poll.current!==ticket)return
  if(r.error){if(op==='read')set(undefined);say(r.error);return}
  if(r.same)return
  if(r.other){compare(r.other);say('已載入比較資料。');return}
@@ -45,7 +49,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  if(op==='save'){form(defaults(m));go(review)}
  if(op==='remove'||op==='restore'){form(defaults(m))}
  say(auto?'已收到同工更新。':op==='read'?'':op==='close'?'月份已鎖定。':op==='reconcile'?'對帳完成。':'已儲存至雲端試用帳。')
- }catch{say('連線中斷，請重新整理確認結果，再決定是否重送。')}finally{lock.current=false;if(!auto)wait(false)}
+ }catch{if(!auto||poll.current===ticket)say('連線中斷，請重新整理確認結果，再決定是否重送。')}finally{if(!auto){lock.current=false;wait(false)}else if(poll.current===ticket)poll.current=null}
  }
  const tick=useRef(()=>{});tick.current=()=>{if(!document.hidden)void run('read',{},true)}
  useEffect(()=>{void run();const t=setInterval(()=>tick.current(),5000);return()=>clearInterval(t)},[])

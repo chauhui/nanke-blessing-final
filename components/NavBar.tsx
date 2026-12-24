@@ -1,6 +1,7 @@
 // components/NavBar.tsx
 'use client'
 
+import {useRoles,label} from './FinanceRoles'
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -54,8 +55,10 @@ export default function NavBar() {
   const videoLinks = [{ name: '教會簡介', href: '/video/church-intro' }, { name: '幸福小組花絮', href: '/video/happy-group' }]
   
   // ✅ 更新這裡：加入主日信息
+  const finance=useRoles(status==='authenticated')
   const canLead = ['groupLeader', 'elder'].includes((session?.user as any)?.role)
   const memberLinks: MemberNavLink[] = status === 'authenticated' ? [
+    ...finance.map(role=>({name:label(role)+'面板',href:'/member/books/?duty='+encodeURIComponent(role),current:pathname==='/member/books',icon:<ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" />})),
     { name: '敬拜歌單', href: '/member/worship-songs', disabled: !canLead, current: pathname === '/member/worship-songs', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '資源中心', href: '/member/resources', current: pathname === '/member/resources', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '主日信息', href: '/member/sunday-service', current: pathname === '/member/sunday-service', icon: <VideoIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },

@@ -1,3 +1,4 @@
+import {RoleChecks,staffRequest,type Grant} from '@/components/FinanceRoles'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GetServerSideProps } from 'next'
 import { getSession } from 'next-auth/react'
@@ -183,6 +184,8 @@ export default function MemberAdminPage() {
     [data]
   )
 
+  const [grants,setGrants]=useState<Record<string,Grant>>({})
+  useEffect(()=>{if(data)staffRequest({op:'staff'}).then(a=>setGrants(Object.fromEntries(a.users.map((v:Grant)=>[v.id,v])))).catch(()=>setError('無法載入財務職務，請重新整理。'))},[data])
   const userRow = (user: AdminUser) => (
     <li
       key={user.id}
@@ -206,6 +209,8 @@ export default function MemberAdminPage() {
           {user.email}
           {user.phone ? ` · ${user.phone}` : ''} · 註冊 {fmtDate(user.created_at)}
         </p>
+        {user.is_approved&&grants[user.id]&&<RoleChecks key={user.id} name={user.name+' '+user.email} user={grants[user.id]} done={v=>setGrants(prev=>({...prev,[user.id]:v}))}/>}
+        {!user.is_approved&&<small>核准後可勾選兼任財務職務</small>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {!user.is_approved ? (

@@ -4,7 +4,7 @@ import {authOptions} from '@/lib/auth-options'
 import {pool} from '@/lib/db'
 import {randomUUID,createHash} from 'node:crypto'
 import {roles,blank,update} from '@/lib/books'
-export const config={api:{bodyParser:{sizeLimit:'8kb'}}}
+export const config={api:{bodyParser:{sizeLimit:'200kb'}}}
 export default async function books(req:NextApiRequest,res:NextApiResponse){
  res.setHeader('Cache-Control','private,no-store')
  if(req.method!=='POST'||req.headers.origin?.split('://')[1]!==req.headers.host||req.headers['x-books']!=='3'||req.headers['content-type']!=='application/json')return res.status(403).end()
@@ -18,7 +18,7 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  const query=(s:string,p:unknown[]=[])=>db.query(s,p)
  const one=async(s:string,p:unknown[]=[])=>(await query(s,p)).rows[0]
  const done=async(data:unknown)=>{await query('commit');return res.json(data)}
- let uid='',role='',owner=false,history=false
+ let duties:string[]=[];let uid='',role='',owner=false,history=false
  if(demo){
  const a=await one('select a.uid,a.duty from nk_demo292.accounts a join nk_demo292.learners l using(uid) where sid=$1 and until_at>now() and expires>now()',[createHash('sha256').update(req.headers.authorization||'').digest('hex')])
  allow(a);uid=a.uid;role=a.duty==='主管'?'管理員':a.duty
@@ -26,20 +26,27 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  uid=session?.user?.id||''
  const u=await one('select is_admin,role from users where id=$1 and is_approved and not must_change_password and auth_version=$2',[uid,session?.user?.authVersion||1])
  allow(uid&&u);owner=u.is_admin||u.role==='elder'
- const a=await one('select duty,history from nk_books3.staff where uid=$1 for share',[uid])
- role=a?.duty||'';history=!!a?.history
+ const a=await one('select duty,history,duties from nk_books3.staff where uid=$1 for share',[uid])
+ duties=a?.duties||(a?[a.duty]:[])
+ role=duties.includes(x.role)?x.role:duties[0]||'';history=!!a?.history
  }
+ if(demo)duties=[role]
+ if(x.op==='mine')return await done({duties})
  const audit=(action:string)=>query('insert into nk_books3.audit(actor,action) values($1,$2)',[area+':'+uid,action])
  if(['staff','assign'].includes(x.op)){
  allow(owner&&!demo)
  if(x.op==='assign'){
- allow(typeof x.target==='string'&&(roles.includes(x.duty)||x.duty==='')&&typeof x.history==='boolean')
+ const next:string[]=x.duties
+ allow(typeof x.target==='string'&&Array.isArray(next)&&next.length<=3&&next.every(r=>roles.includes(r))&&new Set(next).size===next.length&&typeof x.history==='boolean')
  allow(await one('select id from users where id=$1 and is_approved for update',[x.target]))
- if(x.duty)await query('insert into nk_books3.staff values($1,$2,$3) on conflict(uid) do update set duty=excluded.duty,history=excluded.history',[x.target,x.duty,x.history])
+ const current=await one('select * from nk_books3.staff where uid=$1 for update',[x.target])
+ allow(JSON.stringify(x.previous)===JSON.stringify(current?.duties||(current?[current.duty]:[]))&&!!current?.history===x.past,'職務已變動，請重新載入再核對。')
+ if(next.length)await query('insert into nk_books3.staff(uid,duty,history,duties) values($1,$2,$3,$4) on conflict(uid) do update set duty=excluded.duty,history=excluded.history,duties=excluded.duties',[x.target,next[0],x.history,next])
  else await query('delete from nk_books3.staff where uid=$1',[x.target])
- await audit(JSON.stringify([x.target,x.duty,x.history]))
+ await audit(JSON.stringify([x.target,next,x.history]))
+ return await done({ok:true})
  }
- const users=(await query("select u.id,u.name,u.email,s.duty,s.history from users u left join nk_books3.staff s on u.id=s.uid where u.is_approved order by (u.id=$1) desc,s.duty nulls last,u.name",[uid])).rows
+ const users=(await query("select u.id,u.name,u.email,s.duty,s.history,coalesce(s.duties,array_remove(ARRAY[s.duty],null)) duties from users u left join nk_books3.staff s on u.id=s.uid where u.is_approved order by (u.id=$1) desc,s.duty nulls last,u.name",[uid])).rows
  return await done({users,uid})
  }
  if(!role&&x.op==='read')return await done({owner,role})
@@ -50,8 +57,9 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  await query('insert into nk_books3.books(area,doc) values($1,$2) on conflict do nothing',[area,blank()])
  b=await one('select * from nk_books3.books where area=$1 for update',[area])
  }
- if(reading&&x.rev===b.rev&&role===x.role&&history===x.history&&owner===x.owner)return await done({same:true})
+ if(reading&&x.rev===b.rev&&JSON.stringify(duties)===JSON.stringify(x.duties)&&role===x.role&&history===x.history&&owner===x.owner)return await done({same:true})
  if(!reading){
+ allow(!x.role||role===x.role,"職務已變更，請重新整理。")
  allow(typeof x.op==='string'&&['save','remove','void','opening','approve','pay','reject','reconcile','close','snapshot','restore'].includes(x.op))
  allow(x.rev===b.rev,'其他同工已更新，請按重新整理再核對。')
  let action=''
@@ -71,7 +79,7 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  await audit(action)
  }
  const copies=role==='管理員'?(await query('select id,at,rev,kind from nk_books3.copies where area=$1 order by id desc limit 60',[area])).rows:[]
- return await done({owner,role,history,rev:b.rev,book:b.doc,copies})
+ return await done({owner,duties,role,history,rev:b.rev,book:b.doc,copies})
  }catch(e){
  await db.query('rollback')
  const blocked=e instanceof Error&&e.message==='blocked'

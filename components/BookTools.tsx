@@ -1,3 +1,4 @@
+import {RoleChecks,type Grant} from './FinanceRoles'
 import {useState} from 'react'
 import {roles} from '@/lib/books'
 import s from '@/styles/Books.module.css'
@@ -12,7 +13,7 @@ export function Table({cols,rows}:{cols:string[],rows:(string|number)[][]}){
  const a=document.createElement('a');a.href=url;a.download='試用帳-'+cols[0]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
  return <><div className={s.scroll}><table><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{typeof v==='number'?v.toLocaleString('zh-TW'):v}</td>)}</tr>)}</tbody></table></div><p>{rows.length} 筆　<button onClick={csv}>下載 CSV</button></p></>
 }
-type User={name:string,email:string,id:string,duty:string,history:boolean}
+type User=Grant & {name:string,email:string,id:string,duty:string,history:boolean}
 export function Staff({back}:{back:()=>void}){
  const [users,set]=useState<User[]>([]),[me,self]=useState(''),[q,search]=useState(''),[msg,say]=useState(''),[busy,lock]=useState(false)
  async function run(x:object){
@@ -21,14 +22,24 @@ export function Staff({back}:{back:()=>void}){
  set(a.users);self(a.uid);say('target' in x?'已更新財務職務。請返回工作台。':'請核對姓名和信箱，再指定職務。')}
  catch{say('無法連線，請重新查詢。')}finally{lock(false)}
  }
- return <article><h2>財務職務管理</h2><p>僅影響試用帳。管理員可以獨立作帳、覆核、還原及鎖帳，無法因此取得網站管理權。</p>
+ return <article><h2>財務職務管理</h2><p>僅影響試用帳。財務主管可以獨立作帳、覆核、還原及鎖帳，無法因此取得網站管理權。</p>
  <div className={s.row}><button onClick={back}>返回工作台</button><button disabled={busy} onClick={()=>run({op:'staff'})}>查詢已核准會員</button><input placeholder="姓名或信箱" value={q} onChange={e=>search(e.target.value)}/></div><p role="status">{msg}</p>
- {users.filter(u=>(u.name+u.email).toLowerCase().includes(q.toLowerCase())).slice(0,50).map(u=><form key={u.id+u.duty+u.history} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget),duty=String(f.get('duty'));if(confirm('確認將 '+u.name+' '+u.email+' 設為 '+(duty||'無權限')+'？'))void run({op:'assign',target:u.id,duty,history:!!duty&&f.has('history')})}}>
- <hr/><p>{u.id===me?'我的帳號 · ':''}{u.name}　{u.email}</p><div className={s.row}><select aria-label="財務職務" name="duty" defaultValue={u.duty||''}><option value="">未授權／撤銷</option>{roles.map(r=><option key={r}>{r}</option>)}</select><label style={{display:'flex',alignItems:'center'}}><input name="history" type="checkbox" defaultChecked={!!u.history}/>本機歷史查詢</label><button disabled={busy}>儲存職務</button></div></form>)}</article>
+ {users.filter(u=>(u.name+u.email).toLowerCase().includes(q.toLowerCase())).slice(0,50).map(u=><section key={u.id+JSON.stringify(u.duties)+u.history}><hr/><p>{u.id===me?'我的帳號 · ':''}{u.name}　{u.email}</p><RoleChecks user={u} name={u.name+' '+u.email} done={v=>{set(users.map(z=>z.id===v.id?{...z,...v}:z));say('已更新財務職務。請返回工作台。')}}/></section>)}</article>
 }
 type Voucher={date:string,id:string,note?:string,lines:[string,number][]}
 export function History(){
  const [data,set]=useState<Record<string,Voucher[]>>({}),[part,choose]=useState('115 上半年'),[q,search]=useState(''),[msg,say]=useState('')
+ const [box,chooseBox]=useState<File>()
+ async function unlock(f:File){
+ try{
+ const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob((await f.text()).trim()),v=>v.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+ if(!box){say('請先選加密副本。');return}
+ const bytes=new Uint8Array(await box.arrayBuffer())
+ const text=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
+ const groups=JSON.parse(new TextDecoder().decode(text))
+ set(groups);say('已解鎖本機唯讀副本。離開本頁即清除。')
+ }catch{set({});say('無法解鎖，請確認權限及本機解鎖檔。')}
+ }
  async function read(f:File){
  try{
  const text=await f.text()
@@ -39,8 +50,8 @@ export function History(){
  set(groups);say('已唯讀載入。離開本頁即清除。')
  }catch{set({});say('無法讀取，請選擇原本的 NKBBC-V2.8.html。')}
  }
- return <article><h2>歷史帳務 · 唯讀</h2><p>請從下載資料夾 NKBBC-V2.9.1 選取 NKBBC-V2.8.html。只在目前瀏覽器讀取資料，不執行檔案或上傳。113 年只有期末餘額。</p>
- <input type="file" accept=".html" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f)}}/><p>{msg}</p>
+ return <article><h2>歷史帳務 · 唯讀</h2><p>使用本機加密副本時，先選取 .bin，再選取 .key。檔案只在本機使用，請勿轉傳。</p><label>本機加密副本<input type="file" accept=".bin" onChange={e=>{chooseBox(e.target.files?.[0]);set({})}}/></label><label>本機解鎖檔<input type="file" accept=".key" onChange={e=>{const f=e.target.files?.[0];if(f)void unlock(f)}}/></label><p>或從下載資料夾 NKBBC-V2.9.1 選取 NKBBC-V2.8.html。只在目前瀏覽器讀取資料，不執行檔案或上傳。113 年只有期末餘額。</p>
+ <input aria-label="讀取本機舊檔" type="file" accept=".html" onChange={e=>{const f=e.target.files?.[0];if(f)void read(f)}}/><p>{msg}</p>
  {data[part]&&<><select value={part} onChange={e=>choose(e.target.value)}>{Object.keys(data).map(k=><option key={k}>{k}</option>)}</select><input placeholder="日期、科目或傳票" value={q} onChange={e=>search(e.target.value)}/>
  <p>同科目借減貸合計，114 年含調整、不含結轉。115 年只含上半年。請輸入完整科目代碼。</p>
  {q&&Object.entries(data).filter(([k])=>!k.includes('日記')&&!k.includes('結轉')).map(([k,rows])=><span key={k}>{k}　{rows.flatMap(r=>r.lines).reduce((v,[c,n])=>v+(c===q?n:0),0).toLocaleString()}　</span>)}

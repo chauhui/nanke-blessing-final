@@ -32,7 +32,7 @@ const courses:Record<string,Step[]>={
  {page:'對帳與月結',title:'完成六月結帳',slip:'6 月 30 日　結帳清單',evidence:'待處理 0 筆　差異 0 元　會計已對帳　備份已驗證',action:'確認月份和清單，按「鎖定本月」。鎖定後不能直接再改六月的交易。',submit:'鎖定本月',hint:'實際結帳前先看清楚月份，由會計對帳、財務主管鎖帳。',why:'',result:'六月模擬結帳完成。日後若須更正，由會計說明原因申請重開，主管核准。'}]
 }
 
-const tracks=['跟著做一次','新手 18 步','全年練習']
+const tracks=['六步基礎練習','新手 18 步','全年練習']
 export default function Learning({role,demo,go,training}:{role:string,demo:boolean,go:(t:string)=>void,training?:()=>void}){
  const chief=role==='管理員',name=chief?'財務主管':role
  const guide=guides.find(v=>v[0]===(chief?'主管':role))!
@@ -60,18 +60,18 @@ export default function Learning({role,demo,go,training}:{role:string,demo:boole
 
  const button=(t:string,fn:()=>void)=><button disabled={busy} onClick={fn} className={s.active}>{t}</button>
  const amount=(label:string)=><label style={{maxWidth:350,fontWeight:600}}>{label}<input autoComplete="off" inputMode="numeric" value={val} placeholder="請輸入數字" onChange={e=>{fill(e.target.value);say('')}}/></label>
- if(catalog)return <article><h2>{name}課程目錄</h2><p>第一次使用，請從「跟著做一次」開始。</p>
+ if(catalog)return <article><h2>{name}補充教材</h2><p>這些練習可自由選用。按返回回到實境教學。</p>
  {tracks.map((v,k)=><p key={v} style={{marginTop:12}}><button onClick={()=>{clear();if(k!==track)set(null);choose(k);list(false)}}>{v}</button>　{['模擬六月從第一筆到月底','練習看懂單據和金額','練習每月收支計算'][k]}</p>)}
  <details><summary>{name}同工指南</summary>{guide.slice(1).map((v,k)=><p key={k}>{k+1}．{v}</p>)}</details>
  <details><summary>多人練習</summary>{training?<button onClick={training}>進入共同練習</button>:<a href="/member/finance/">進入已綁定的練習室</a>}</details>
- <button onClick={()=>list(false)}>六步基礎練習</button></article>
+ </article>
  return <div style={{maxWidth:760,margin:'auto'}}>
- <div className={s.row} style={{justifyContent:'space-between'}}><strong>{name}　／　{tracks[track]}</strong><button disabled={busy} onClick={()=>list(true)}>課程目錄</button></div>
+ <div className={s.row} style={{justifyContent:'space-between'}}><strong>{name}　／　{tracks[track]}</strong>{i>0&&i<count&&<button disabled={busy} onClick={()=>{if(confirm("只從頭開始這一課？"))void submit(true)}}>從頭開始</button>}<button disabled={busy} onClick={()=>list(true)}>補充教材</button></div>
  <article style={{padding:'clamp(16px,4vw,36px)'}}>
  <small>個人模擬　·　只保存進度，不會改到共用帳</small>
  {pos!==null&&<><div style={{display:'flex',gap:4,margin:'12px 0 20px'}} aria-label={'已完成 '+i+' 步'}>{Array.from({length:count},(_,n)=><span key={n} style={{height:6,flex:1,borderRadius:4,background:n<i?'#315744':n===i?'#c27d42':'#e7e1d5'}}/>)}</div>
  {result?<div role="status"><h2>第 {i} 步完成</h2><p style={{marginBottom:20}}>{result}</p>{button(i===count?'看學習結果':'下一步　'+step.title,()=>show(''))}</div>:
- i>=count?<><h2>完成 {count} / {count}　{name}練習</h2><p>已保存進度。{track===0?'你可以回工作台，和同工用模擬資料一起練習。':'可從課程目錄選其他課程。'}</p>
+ i>=count?<><h2>完成 {count} / {count}　{name}練習</h2><p>已保存進度。{track===0?'你可以回工作台，和同工用模擬資料一起練習。':'可從補充教材選其他課程。'}</p>
  <div className={s.row} style={{marginTop:18}}>{button('回到我的工作台',()=>go('我的工作台'))}<button disabled={busy} onClick={()=>{if(confirm('重新開始這一課？'))void submit(true)}}>再做一次</button></div></>:
  track===0?<><small>第 {i+1} / 6 步　·　{step.page}</small><h2>{step.title}</h2>
  <div style={{background:'#f4f0e7',padding:'14px 18px',borderLeft:'4px solid #b37843',borderRadius:6,margin:'12px 0'}}><strong>{step.slip}</strong><p>{step.evidence}</p></div>

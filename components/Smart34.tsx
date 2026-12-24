@@ -1,3 +1,4 @@
+import {Suggest} from './Help35'
 import {useState} from 'react'
 import type {Entry} from '@/lib/books'
 import type {Task} from '@/lib/lesson33'
@@ -22,9 +23,9 @@ export function Slip({task:t,phase}:{task:Task,phase:number}){
 export function Category({e,change}:{e:Entry,change:(v:Partial<Entry>)=>void}){
  const items=options(e.type)
  if(!items.length)return null
- return <label>科目分類（必選）<select aria-label="科目分類" value={items.includes(e.category)||e.category===unknown?e.category:''} onChange={v=>change({category:v.target.value})}>
+ return <><label>科目分類（必選）<select aria-label="科目分類" value={items.includes(e.category)||e.category===unknown?e.category:''} onChange={v=>change({category:v.target.value})}>
  <option value="">依單據用途選擇</option>{items.map(k=><option value={k} key={k}>{display(k)}</option>)}<option value={unknown}>不確定，交會計確認</option></select>
- <span>{['5400-B','5401-A','5550-A','5550-B','5536','5536-A','5538-A','5538-E','5620-A','5620-B'].includes(e.category)?'歷史帳有相近科目，沒有明確依據時請交會計確認。':e.category===unknown?'請在摘要寫清用途，會計確認後才能入帳。':e.type==='奉獻'?'看清點單上的奉獻類別，沒有註明請交會計確認。':'依用途選擇。遇到相似名稱或找不到適合科目，請交會計確認。'}</span></label>
+ <span>{['5400-B','5401-A','5550-A','5550-B','5536','5536-A','5538-A','5538-E','5620-A','5620-B'].includes(e.category)?'歷史帳有相近科目，沒有明確依據時請交會計確認。':e.category===unknown?'請在摘要寫清用途，會計確認後才能入帳。':e.type==='奉獻'?'看清點單上的奉獻類別，沒有註明請交會計確認。':'依用途選擇。遇到相似名稱或找不到適合科目，請交會計確認。'}</span></label><Suggest key={e.type+e.id} e={e} change={change}/></>
 }
 
 export function Approval({e,send,busy}:{e:Entry,send:(v:object)=>void,busy:boolean}){
@@ -83,7 +84,7 @@ export function Pack({month}:{month:string}){
  <small>教學用　／　南科福氣教會</small>
  <h2>{title}　單號 {id}</h2><p>單據日期　{month.endsWith('-06')?month:'2026-06'}-{day}　合計　{n.toLocaleString()} 元</p>
  <p>種類　{type}　／　{type==='轉帳'?'轉出':'收付'}　{via}　／　用途　{item}</p><p>{comment}</p></section>
- {id==='C04'&&<details><summary>退回後才開啟 · 補來的模擬發票</summary><div data-invoice="C04" style={{background:'white',padding:16}}><b>練習文具行　FA-0604</b><p>6 月 4 日　筆記本 4 本 × 120 元</p><p>總額 480 元　／　原請款 C04　教學模擬</p></div><p>截取上方模擬發票，修改原單並附圖送審。核准後模擬付現並按確認付款。</p></details>}
+ {id==='C04'&&<details><summary>退回後才開啟 · 補來的模擬發票</summary><div data-invoice="C04" style={{background:'white',padding:16}}><b>練習文具行　FA-0604</b><p>6 月 4 日　筆記本 4 本 × 120 元</p><p>總額 480 元　／　原請款 C04　教學模擬</p></div><p>到「收付與覆核」找到 C04，按「修改」及「附上模擬發票」，再送出覆核。核准後模擬付現並按確認付款。</p></details>}
  <details><summary>月底盤點表與銀行明細</summary><p>零用金實點　420 元。一般銀行期末　5,505 元。建堂專戶本月無交易及餘額。</p>
  <pre style={{whiteSpace:'pre-wrap'}}>{['02,3000,3000','10,-120,2880','18,1800,4680','21,25,4705','30,800,5505'].map(v=>(month.endsWith('-06')?month:'2026-06')+'-'+v).join('\n')}</pre></details>
  <details><summary>交接與核對答案</summary><p>出納逐筆送審，會計依原單核准或退回。出納完成付款，會計對帳，主管核對收支、驗證備份後鎖帳。收入 6,725 元，支出 800 元，餘絀 5,925 元。這是虛構案例，與歷史帳無關。</p></details></details>

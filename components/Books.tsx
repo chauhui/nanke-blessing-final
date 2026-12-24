@@ -1,3 +1,6 @@
+import {Course,type Lab} from './Course33'
+import Archive33 from './Archive33'
+import {scenario,attempt} from '@/lib/lesson33'
 import Learning from './Learning32'
 import {Info32,Tracking,Compare} from './Work32'
 import {extra,isSplit,starts} from '@/lib/work32'
@@ -6,15 +9,19 @@ import {title,type Line,sum} from '@/lib/ledger31'
 import {label} from './FinanceRoles'
 import {useState,useEffect,useRef} from 'react'
 import {Book,Entry,blank,report,types,wallets} from '@/lib/books'
-import {call,History,Table} from './BookTools'
+import {call,Table} from './BookTools'
 import s from '@/styles/Books.module.css'
 type State={actor:string,duties:string[],book:Book,owner:boolean,history:boolean,role:string,rev:number,copies:{id:string,at:string,kind:string,rev:number}[]}
 const fmt=(n:number)=>n.toLocaleString('zh-TW')
 const tracking='往來追蹤',home='我的工作台',daily='日常作帳',reports='帳務與報表',review='收付與覆核',monthEnd='對帳與月結',learn='學習與練習',past='歷史帳務',backup='備份與紀錄'
 const defaults=(m:string):Entry=>({id:'',date:m+'-01',amount:0,type:'奉獻',category:'',via:'現金',note:'',status:'',reason:''})
-export default function Books({demo=false,training,exit}:{demo?:boolean,training?:()=>void,exit?:()=>void}){
- const [m,month]=useState(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,7))
- const [d,set]=useState<State>(),[tab,page]=useState(home),[msg,say]=useState(''),[e,form]=useState(defaults(m)),[q,search]=useState(''),[cash,c]=useState(''),[bank,b]=useState(''),[ledger,account]=useState(''),[busy,wait]=useState(false)
+export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boolean,training?:()=>void,exit?:()=>void}){
+ const [pos,practice]=useState<number>(),[extras,moreLessons]=useState(false)
+ const [help,hints]=useState(false),[count,enter]=useState(''),[passed,pass]=useState(false)
+ const [seed]=useState(()=>lab?scenario(lab.role,lab.pos):null)
+ const first=useRef(true)
+ const [m,month]=useState(()=>lab?'2026-06':new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,7))
+ const [d,set]=useState<State|undefined>(()=>seed&&lab?{book:seed.book,role:lab.role,actor:lab.role,owner:false,duties:[lab.role],history:false,rev:lab.pos,copies:seed.t.op==='verify'?[{id:'1',kind:'模擬備份',rev:lab.pos,at:new Date().toISOString()}]:[]}:undefined),[tab,page]=useState(seed&&seed.phase<2?seed.t.tab:home),[msg,say]=useState(''),[e,form]=useState(defaults(m)),[q,search]=useState(''),[cash,c]=useState(''),[bank,b]=useState(''),[ledger,account]=useState(''),[busy,wait]=useState(false)
  const [base,initial]=useState<Line[]>([])
  const lock=useRef(false),poll=useRef<symbol|null>(null),prev=useRef<{tab:string,m:string,q:string,y:number}[]>([])
  const [other,compare]=useState<Book>(),[more,expand]=useState(false)
@@ -24,6 +31,8 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  page(old?.tab||t);search(old?.q||'');say('');b('');c('');compare(undefined);requestAnimationFrame(()=>window.scrollTo(0,old?.y||0))}
  useEffect(()=>{
  function back(event:Event){
+ if(pos!==undefined&&!lab){if(!event.defaultPrevented)event.preventDefault();practice(undefined);return}
+ if(tab===learn&&extras){event.preventDefault();moreLessons(false);return}
  if(tab!==home||prev.current.length){event.preventDefault();go(home,true)}
  }
  function warn(evt:BeforeUnloadEvent){if(e.amount||e.note||e.picture){evt.preventDefault();evt.returnValue=''}}
@@ -31,6 +40,17 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  return ()=>{window.removeEventListener('books-back',back);window.removeEventListener('beforeunload',warn)}
  })
  const run=async(op='read',extra:object={},auto=false)=>{
+ if(lab&&seed){
+ if(op==='read'||lock.current||passed)return
+ lock.current=true;wait(true)
+ try{
+ const copy=attempt(seed.book,seed.t,op,extra)
+ await lab.finish()
+ set(v=>v&&({...v,book:copy}));form(defaults(m));say('');pass(true)
+ }catch(err){say(err instanceof Error?err.message:'未儲存進度，請檢查連線。')}
+ finally{wait(false);lock.current=false;window.scrollTo(0,0)}
+ return
+ }
  if(lock.current||(auto&&poll.current))return
  // A foreground action supersedes any in-flight poll. The server checks the submitted revision.
  const ticket=auto?Symbol():null
@@ -45,6 +65,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  if(r.verified){say((r.remote?'異地':'資料庫')+'副本隔離還原及逐欄比對通過。');return}
  if(auto&&d&&role===r.role&&r.history===d.history&&r.owner===d.owner&&tab===daily&&e.id){say('有新進度，請返回收付與覆核重新選取這筆資料。');return}
  if(auto&&d?.role!==r.role){form(defaults(m));go(home)}
+ if(first.current&&r.role){first.current=false;if(r.course<18)page(learn)}
  set(r)
  if(op==='read'&&d&&r.rev!==d.rev&&e.id){form(defaults(m));go(review);say('版本已更新，請重新選取要修改的項目。');return}
  if(op==='save'){form(defaults(m));go(review)}
@@ -53,34 +74,64 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  }catch{if(!auto||poll.current===ticket)say('連線中斷，請重新整理確認結果，再決定是否重送。')}finally{if(!auto){lock.current=false;wait(false)}else if(poll.current===ticket)poll.current=null}
  }
  const tick=useRef(()=>{});tick.current=()=>{if(!document.hidden)void run('read',{},true)}
- useEffect(()=>{void run();const t=setInterval(()=>tick.current(),5000);return()=>clearInterval(t)},[])
+ useEffect(()=>{if(lab)return;void run();const t=setInterval(()=>tick.current(),5000);return()=>clearInterval(t)},[])
  const book=d?.book||blank(),role=d?.role,admin=role==='管理員',pay=admin||role==='出納',audit=admin||role==='會計'
  const r=report(book,m),locked=m<=(book.closed.at(-1)||''),rows=book.rows.filter(z=>z.date.startsWith(m)),pending=rows.filter(z=>z.status!=='已入帳'),checked=!!book.checks[m]
  const button=(t:string,fn:()=>void,active=false)=><button type="button" disabled={busy} className={active?s.active:''} onClick={fn}>{t}</button>
- const menu=(t:string)=><span key={t}>{button(t,()=>go(t),tab===t)}</span>
+ const menu=(t:string)=><span key={t}>{button(t,()=>lab&&t===learn?lab.leave():go(t),tab===t)}</span>
  const change=(v:Partial<Entry>)=>form({...e,...v})
  const values={cash:cash===''?-1:Number(cash),bank:bank===''?-1:Number(bank)}
  const amounts=<div className={s.grid}><label>現金（元）<input type="number" min="0" value={cash} onChange={ev=>c(ev.target.value)}/></label><label>銀行（元）<input type="number" min="0" value={bank} onChange={ev=>b(ev.target.value)}/></label></div>
  const stats=<div className={s.grid}>{['現金','一般銀行','建堂專戶','本月收入','本月支出','本月餘絀'].map((k,i)=><div key={k}>{k}<strong>{fmt([r.cash,r.bank,r.special,r.inc,r.out,r.inc-r.out][i])}</strong></div>)}</div>
  const route=locked?reports:!book.rows.length&&pay?daily:pending.length?review:rows.length?monthEnd:pay?daily:review
- if(tab===learn&&role)return <main className={s.page}>
- <div style={{maxWidth:760,margin:'0 auto 15px'}}>{button('回工作台',()=>go(home))}</div>
+ useEffect(()=>{if(lab){const id=requestAnimationFrame(()=>document.getElementById('lesson33')?.scrollIntoView({block:'start'}));return()=>cancelAnimationFrame(id)}},[!!lab,passed,tab])
+ const target=seed?.t
+ const show=seed&&(seed.phase===0||help)
+ useEffect(()=>{
+ if(!target||!show||passed)return
+ const nodes=Array.from(document.querySelectorAll<HTMLElement>('main article button,main article input,main article textarea,main article select,main article summary,main nav button'))
+ const marks=nodes.filter(el=>{
+ const text=el.textContent?.trim()
+ if(tab!==target.tab&&!(target.op==='save'&&e.id))return text===target.tab
+ if(target.op==='save'&&(!target.fields.entry.note.includes('已補')||e.id)){
+ if(el.tagName==='BUTTON')return text===target.fields.entry.type||text==='送出覆核'
+ return /入帳日期|金額（元）|摘要或單號|收付帳戶|從哪裡轉出/.test(el.closest('label')?.textContent||'')
+ }
+ if(target.op==='verify'&&el.tagName==='SUMMARY')return true
+ if(['count','opening','reconcile'].includes(target.op)&&el.matches('input:not([type=file]),textarea'))return true
+ return text===target.button
+ })
+ for(const el of marks)el.style.outline='3px solid #d68c34'
+ return()=>{for(const el of marks)el.style.removeProperty('outline')}
+ },[tab,e.id,e.type,show,passed,target])
+ if(pos!==undefined&&!lab&&role)return <Books key={role+pos} demo={demo} lab={{role,pos,leave:()=>{practice(undefined);window.scrollTo(0,0)},finish:async()=>{
+ const r=await call(demo,{op:'study',role,track:0,pos,next:pos+1,sim:true})
+ if(r.error||r.pos!==pos+1)throw Error(r.error||'進度未保存，請重試。')
+ },advance:()=>{practice((pos+1)%6?pos+1:undefined);window.scrollTo(0,0)}}}/>
+ if(tab===learn&&role&&extras&&!lab)return <main className={s.page}>
+ <div style={{maxWidth:760,margin:'0 auto 15px'}}>{button('返回實境教學',()=>moreLessons(false))}</div>
  <Learning key={role} role={role} demo={demo} go={go} training={training}/>
  </main>
  return <main className={s.page}>
- <div className={s.row}>{!demo&&<a href="/member/">← 會友專區</a>}{tab!==home&&button('回工作台',()=>go(home))}{exit&&button('離開練習室',exit)}{button('重新整理',()=>run())}</div>
- <header><small>南科福氣教會　／　財務管理 V3.2</small><h1>{demo?'測試帳':'會員試用帳'}　／　{role?label(role)+'面板':'尚未指派'}</h1><p>僅供模擬，請勿輸入個資或真實帳務。正式帳未開放。{demo?'與會友試用帳分開。':''}</p>
- {role&&<div className={s.row}><input aria-label="帳務月份" type="month" value={m} onChange={ev=>{const v=ev.target.value;if(/^20\d\d-\d\d$/.test(v)){if((e.note||e.amount)&&!confirm('更換月份會清除尚未送出的內容。仍要切換？'))return;month(v);form(defaults(v));go(home)}}}/>{locked?'已鎖帳':checked?'已對帳':'未結帳'}　版本 {d?.rev}</div>}</header>
+ <div className={s.row}>{lab&&button('離開個人練習',lab.leave)}{!demo&&!lab&&<a href="/member/">← 會友專區</a>}{tab!==home&&button('回工作台',()=>go(home))}{exit&&button('離開練習室',exit)}{!lab&&button('重新整理',()=>run())}</div>
+ <header><small>南科福氣教會　／　財務管理 V3.3</small><h1>{lab?'個人實境練習':demo?'測試帳':'會員試用帳'}　／　{role?label(role)+'面板':'尚未指派'}</h1>{!lab&&<p>僅供模擬，請勿輸入個資或真實帳務。正式帳未開放。{demo?'與會友試用帳分開。':''}</p>}
+ {role&&<div className={s.row}><input disabled={!!lab} aria-label="帳務月份" type="month" value={m} onChange={ev=>{const v=ev.target.value;if(/^20\d\d-\d\d$/.test(v)){if((e.note||e.amount)&&!confirm('更換月份會清除尚未送出的內容。仍要切換？'))return;month(v);form(defaults(v));go(home)}}}/>{locked?'已鎖帳':checked?'已對帳':'未結帳'}　版本 {d?.rev}</div>}</header>
  {d&&d.duties?.length>1&&<div className={s.row}>切換兼任職務　{d.duties.map(v=><a key={v} href={'/member/books/?duty='+encodeURIComponent(v)}>{label(v)}</a>)}</div>}
  {role&&<p>財務管理　›　{label(role)}　›　{tab}</p>}
- <nav>{role&&[home,...(pay?[daily]:[]),review,tracking,reports,monthEnd,past,learn,backup].map(menu)}</nav>
+ <nav>{role&&[learn,home,...(pay?[daily]:[]),review,tracking,reports,monthEnd,past,backup].map(menu)}</nav>
+ {lab&&seed&&<article id="lesson33" style={{scrollMarginTop:115,borderLeft:'5px solid #ba742b'}}><small>第 {seed.phase+1} 階段　·　第 {lab.pos%6+1} / 6 步　·　個人模擬，不寫入共用帳</small>
+ {passed?<><h2>{seed.t.button}完成</h2><p>{lab.pos%6===5?'本階段已完成，交接紀錄已模擬。':'本步已保存，下一步會接續其他同工的處理結果。'}</p>{button(lab.pos%6===5?'完成本階段':'下一步',lab.advance,true)}</>:<>
+ <h2>{seed.t.data}</h2>{show&&<p>請到「{seed.t.tab}」。{seed.t.hint} 橙色外框是要操作的位置。</p>}
+ {seed.phase!==0&&button(help?'收起提示':'看提示',()=>hints(!help))}
+ <details><summary>看操作示範</summary><p>① 點上方「{seed.t.tab}」</p><p>② {seed.t.hint}</p><p>③ 按「{seed.t.button}」{seed.t.button==='修改'?'，修改摘要後按送出覆核':''}，看到完成提示後往下一步。</p>{seed.phase!==2&&<button type='button' onClick={()=>{const t=seed.t;if(tab!==t.tab)go(t.tab);hints(true);if(t.op==='save'){const row=seed.book.rows.find(z=>z.id===t.id);if(row)page(daily);form({...defaults(m),...row,...t.fields.entry})}else if(t.op==='opening'||t.op==='reconcile'){b(String(t.fields.bank));c(String(t.fields.cash))}else if(t.op==='count')enter(String(t.fields.amount));say('示範已定位，請自行核對後操作。')}}>示範填寫或定位到操作頁</button>}</details></>}</article>}
  {msg&&<div className={s.notice} role="status">{msg}</div>}
- {!role?<article>{!d?'正在確認權限。若未載入請重新整理或重新登入。':d.owner?'請到網站管理的會員審核頁勾選需要的兼任職務。':'請洽網站管理員指派財務職務。'}{!demo&&<p><a href="/member/finance/">前往舊版教學與邀請綁定</a></p>}</article>:<>
+ {!role?<article>{!d?'正在確認權限。若未載入請重新整理或重新登入。':d.owner?'請到網站管理的會員審核頁勾選需要的兼任職務。':'請洽網站管理員指派財務職務。'}</article>:<>
+ {tab===learn&&!lab&&<Course role={role} demo={demo} start={n=>{practice(n);window.scrollTo(0,0)}} leave={()=>go(home)} extras={()=>moreLessons(true)}/>}
  {tab===tracking&&<Tracking book={book}/>}
  {tab===home&&<><article><small>今日待辦 · {label(role)}</small><p>{pay?'退回 '+pending.filter(z=>z.status==='退回').length+' 筆，待付款 '+pending.filter(z=>z.status==='待付款').length+' 筆。':''}{audit?'待覆核 '+pending.filter(z=>z.status==='待覆核'&&z.maker!==d?.actor&&!z.makers?.includes(d?.actor||'')).length+' 筆。':''}{admin?'請檢查備份與月結。':''}</p>
  {r.cash<2000&&<p className={s.notice}>零用金低於 2,000 元（試用提醒值），請先盤點再撥補。</p>}<small>下一步</small><h2>{locked?'本月已結帳':pending.length?'本月有 '+pending.length+' 筆待處理':rows.length?'核對現金和銀行餘額':'開始這個月的工作'}</h2>
  <p>{pay?'先選擇月份，再登錄收支。請款核准後，出納須另按確認付款。':'請依原單核對日期、摘要和金額，有疑問就退回並註明原因。'}{admin?' 請以不同帳號分工作帳及覆核。':''}</p>
- {button('前往'+route,()=>go(route),true)}　{button('跟著做一次',()=>go(learn))}</article>
+ {button('前往'+route,()=>go(route),true)}　{button('跟著做一次',()=>lab?lab.leave():go(learn))}</article>
  {admin&&!book.rows.length&&!locked&&<article><h2>首次設定期初餘額</h2><p>第一筆登錄前可設定。若從零開始可略過。</p>{amounts}{button('儲存期初',()=>run('opening',values))}
  <details><summary>進階期初 · 基金、應收付和固定資產</summary>以選定月份為起始，請填全數期初科目。<Split items={base} onChange={initial}/>{button('儲存完整期初',()=>run('opening',{initial:base,bank:0,cash:0}))}</details></article>}
  <article><h2>本月概況</h2>{stats}<p>只計已入帳項目。現金和銀行含以前月份結餘。</p>
@@ -110,7 +161,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {z.status==='待付款'&&pay&&button('確認付款',()=>act('pay'),true)}
  {admin&&['已入帳','待付款'].includes(z.status)&&button('撤銷核准',()=>{if(confirm('撤銷後退出報表並轉為退回，繼續？'))void act('void')})}</div>}</article>})}</>}
 
- {tab===reports&&<><article><h2>本月報表</h2>{stats}{button('列印報表',()=>window.print())}<p>試用報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
+ {tab===reports&&<><article><h2>本月報表</h2>{stats}{target?.op==='count'&&<><label>模擬核對金額<input type='number' value={count} onChange={ev=>enter(ev.target.value)}/></label>{button(target.button,()=>run('count',{amount:Number(count)}))}</>}{button('列印報表',()=>window.print())}<p>試用報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
  <article><h2>奉獻明細</h2><Table cols={['奉獻日期','分類','摘要','帳戶','金額']} rows={rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,z.category,z.note,z.via,z.amount])}/></article>
  <Reports r={r}/></>}
  {tab===monthEnd&&<article><h2>月結驗收中心</h2><p>未附圖片 {rows.filter(z=>!z.picture).length} 筆，請逐筆確認原始憑證。異常現金、待辦與未結差異均會擋下鎖帳。</p>
@@ -121,7 +172,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {r.warnings.map((v,i)=><p className={s.notice} key={i}>{v}</p>)}
  {book.proof?.[m]&&<details><summary>已核對紀錄</summary>{book.proof[m].map((v,i)=><p key={i}>{v}</p>)}</details>}
  {audit&&!locked&&<>{amounts}<p>「銀行（元）」請填一般銀行，不要加上建堂專戶。現金差額 {cash===''?'—':fmt(Number(cash)-r.cash)}　銀行差額 {bank===''?'—':fmt(Number(bank)-r.bank)}</p><BankReview key={m+'-'+d?.rev} r={r} busy={busy} m={m} submit={v=>run('reconcile',{...values,...v})}/>　{admin&&checked&&button('鎖定本月',()=>{if(confirm('鎖定 '+m+' 及以前月份，不能再修改。確定？'))void run('close')},true)}</>}</article>}
- {tab===past&&(d?.history&&!demo?<History/>:<article>真實歷史資料未開放。須使用另獲歷史查詢授權的會員帳號及本機加密副本或舊檔。</article>)}
+ {tab===past&&(d?.history&&!demo?<Archive33/>:<article>此身分未開放歷史查詢。須使用另獲歷史查詢授權的會員帳號及解鎖檔。</article>)}
  {tab===backup&&<article><h2>異動紀錄</h2>{admin&&<><p>每次變更前保存快照。「每日 · 兩處已比對」表示當次每日副本已回讀比對。還原會取代目前試用帳，並保留還原前副本。不能跨越鎖帳狀態。</p>{button('立即備份',()=>run('snapshot'))}　{button('加密異地備份並試還原',()=>run('mirror'))}{other&&<Compare a={other} b={book} m={m}/>}
  <details><summary>查看試用帳快照</summary>{d?.copies.map(t=><p key={t.id}>{t.kind}　{new Date(t.at).toLocaleString('zh-TW')}　版本 {t.rev}　{button('版本比較',()=>run('compare',{copy:t.id}))} {button('驗證還原',()=>run('verify',{copy:t.id}))} {button('還原 #'+t.id,()=>{if(confirm('還原到版本 '+t.rev+'？'))void run('restore',{copy:t.id})})}</p>)}</details></>}
  {book.events.map((v,i)=><p key={i}>{v}</p>)}</article>}

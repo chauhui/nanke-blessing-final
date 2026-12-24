@@ -37,7 +37,7 @@ export default function Learning({role,demo,go,training}:{role:string,demo:boole
  const chief=role==='管理員',name=chief?'財務主管':role
  const guide=guides.find(v=>v[0]===(chief?'主管':role))!
  const [track,choose]=useState(0),[pos,set]=useState<number|null>(null),[val,fill]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false)
- const [choice,pick]=useState(''),[result,show]=useState(''),[help,tell]=useState(false),[catalog,list]=useState(false)
+ const [choice,pick]=useState(''),[result,show]=useState(''),[help,tell]=useState(false),[catalog,list]=useState(true)
  const count=[6,18,12][track]
  const i=pos??0,start=10000+i*1500,step=courses[role][i]
  const [question,answer,hint]=track===0?['',step?.amount,step?.why]:track===1?[lessons[i]?.[0],lessons[i]?.[1],'核對題目中的數字，注意尚未支付的款項。']:['月初 '+start+' 元，收入 2,500 元，支出 1,000 元。月底剩多少？',start+1500,'期初加收入，再減支出。']
@@ -63,8 +63,8 @@ export default function Learning({role,demo,go,training}:{role:string,demo:boole
  if(catalog)return <article><h2>{name}課程目錄</h2><p>第一次使用，請從「跟著做一次」開始。</p>
  {tracks.map((v,k)=><p key={v} style={{marginTop:12}}><button onClick={()=>{clear();if(k!==track)set(null);choose(k);list(false)}}>{v}</button>　{['模擬六月從第一筆到月底','練習看懂單據和金額','練習每月收支計算'][k]}</p>)}
  <details><summary>{name}同工指南</summary>{guide.slice(1).map((v,k)=><p key={k}>{k+1}．{v}</p>)}</details>
- <details><summary>接續之前的多人練習</summary>{training?<button onClick={training}>繼續原來的練習</button>:<a href="/member/finance/">接續已綁定的練習室</a>}</details>
- <button onClick={()=>list(false)}>返回目前步驟</button></article>
+ <details><summary>多人練習</summary>{training?<button onClick={training}>進入共同練習</button>:<a href="/member/finance/">進入已綁定的練習室</a>}</details>
+ <button onClick={()=>list(false)}>六步基礎練習</button></article>
  return <div style={{maxWidth:760,margin:'auto'}}>
  <div className={s.row} style={{justifyContent:'space-between'}}><strong>{name}　／　{tracks[track]}</strong><button disabled={busy} onClick={()=>list(true)}>課程目錄</button></div>
  <article style={{padding:'clamp(16px,4vw,36px)'}}>

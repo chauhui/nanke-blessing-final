@@ -39,7 +39,7 @@ export function RoleChecks({user,name,done}:{user:Grant,name:string,done:(v:Gran
  }
  return <fieldset disabled={busy} className="mt-2 flex flex-wrap items-center gap-3 text-sm text-[#315744]"><legend className="text-xs text-[#966637]">兼任職務（不改變教會角色）</legend>
  {['會計','出納','管理員'].map(r=><label key={r} style={{display:'flex',alignItems:'center',gap:5}}><input type="checkbox" checked={roles.includes(r)} onChange={e=>{say('');set(e.target.checked?[...roles,r]:roles.filter(v=>v!==r))}}/>{label(r)}</label>)}
- <label style={{display:'flex',alignItems:'center',gap:5}}><input type="checkbox" disabled={!roles.length} checked={roles.length>0&&history} onChange={e=>{say('');read(e.target.checked)}}/>本機歷史查詢（唯讀）</label>
+ <label style={{display:'flex',alignItems:'center',gap:5}}><input type="checkbox" disabled={!roles.length} checked={roles.length>0&&history} onChange={e=>{say('');read(e.target.checked)}}/>雲端歷史查詢（唯讀）</label>
  <label style={{display:'flex',alignItems:'center',gap:5}}><input type="checkbox" checked={admin} onChange={e=>{site(e.target.checked);say('')}}/>網站管理員</label>
  <button type="button" className="rounded-xl bg-[#315744] px-3 py-2 text-white" onClick={save}>儲存兼任職務</button><span role="status">{msg}</span></fieldset>
 }

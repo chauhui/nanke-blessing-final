@@ -13,7 +13,7 @@ export function tasks(phase:number){
  step(cash,again?review:daily,'save',id,note+'　6 月 '+day+' 日　'+type+' '+amount+' 元　現金'+(again?'，模擬發票已補齊':''),again?'找到原單 C04 按修改，核對下方補來的發票，按「附上模擬發票」再送出。':'選「'+type+'」，入帳日期填 '+date+'，金額 '+amount+'，選現金。'+(id==='B02'?'轉帳不用選科目。':'依用途選「'+(id==='A01'?'主日奉獻':'文具用品')+'」。')+'將右上角的單號 '+id+' 填入原始憑證編號。摘要會自動產生，核對後送出。',again?'修改':'送出覆核',{entry})
  }
  const approve=(id:string,data:string)=>step(ac,review,'approve',id,data,'對照上方單據與列表的日期及金額，找到 '+id+'。'+(id==='C04'?'出納交給你確認分類，請選文具用品，填確認依據。':'')+'按「核准」。','核准',id==='C04'?{classification:'5508-A',reason:'核對文具發票'}:{})
- step(boss,'我的工作台','opening','','5 月底交接表　現金 0 元、一般銀行 0 元。','現金及銀行各輸入 0，按「儲存期初」。期初就是上月底留下的錢。','儲存期初',{cash:0,bank:0})
+ step(boss,'今日工作','opening','','5 月底交接表　現金 0 元、一般銀行 0 元。','現金及銀行各輸入 0，按「儲存期初」。期初就是上月底留下的錢。','儲存期初',{cash:0,bank:0})
  save('A01','奉獻','01',inc,'A01')
  approve('A01','6 月 1 日　A01 主日奉獻清點單　兩人確認現金奉獻 '+inc+' 元')
  save('B02','轉帳','02',bank,'B02')

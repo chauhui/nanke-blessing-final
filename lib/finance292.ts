@@ -12,14 +12,14 @@ import type { PoolClient } from 'pg'
 class Block extends Error {}
 function ok(v:unknown,msg='請重新登入並確認你的練習權限。'): asserts v {if(!v)throw new Block(msg)}
 const hash=(x:string)=>createHash('sha256').update(x).digest('hex')
-function key(){const k=process.env.LAB292_KEY;ok(k&&/^[a-f0-9]{64}$/i.test(k),'練習服務尚未啟用。');return Buffer.from(k,'hex')}
+function key(tag=''){const k=(tag.startsWith('books')?process.env.LAB292_KEY_BOOKS:process.env.LAB292_KEY_PRACTICE)||process.env.LAB292_KEY;ok(k&&/^[a-f0-9]{64}$/i.test(k),'服務尚未啟用。');return Buffer.from(k,'hex')}
 function seal(x:string,tag:string){
- const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key(),iv)
+ const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key(tag),iv)
  c.setAAD(Buffer.from(tag))
- return Buffer.concat([iv,c.update(x,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
+ return 'v1.'+Buffer.concat([iv,c.update(x,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
 }
 function unseal(x:string,tag:string){
- const raw=Buffer.from(x,'base64'),d=createDecipheriv('aes-256-gcm',key(),raw.subarray(0,12))
+ const raw=Buffer.from(x.startsWith('v1.')?x.slice(3):x,'base64'),d=createDecipheriv('aes-256-gcm',key(tag),raw.subarray(0,12))
  d.setAAD(Buffer.from(tag));d.setAuthTag(raw.subarray(-16))
  return Buffer.concat([d.update(raw.subarray(12,-16)),d.final()]).toString('utf8')
 }
@@ -74,6 +74,8 @@ export async function daily(req:NextApiRequest,res:NextApiResponse){
   }
  await verifyArchive33(db)
  await db.query("delete from nk_lab292.copies where kind='操作' and at<now()-interval '30 days'")
+ await db.query("delete from nk_books3.copies where kind='每日' and id not in (select id from nk_books3.copies where kind='每日' order by id desc limit 180)")
+ await db.query("delete from nk_books3.copies where kind='異動前' and id not in (select id from nk_books3.copies c where c.kind='異動前' and (select count(*) from nk_books3.copies c2 where c2.area=c.area and c2.kind='異動前' and c2.id>c.id)<60)")
  return res.json({ok:true})
  }catch{await db.query('rollback');return res.status(503).json({ok:false})}finally{db.release()}
 }

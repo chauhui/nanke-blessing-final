@@ -74,7 +74,7 @@ const pack=[
  ['25','H25','文具店收據','支出','現金','文具用品',200,'已付，購買紙張'],
  ['30','J30','匯款通知','奉獻','銀行','慈惠關懷奉獻',800,'匯款註明慈惠關懷']
 ] as const
-export function Pack({month}:{month:string}){
+export function Pack({month,attach}:{month:string,attach?:()=>void}){
  const [i,select]=useState(0)
  const [day,id,title,type,via,item,n,comment]=pack[i]
  return <details><summary>三人合練單據包（六月，供獨立驗收）</summary>
@@ -84,7 +84,7 @@ export function Pack({month}:{month:string}){
  <small>教學用　／　南科福氣教會</small>
  <h2>{title}　單號 {id}</h2><p>單據日期　{month.endsWith('-06')?month:'2026-06'}-{day}　合計　{n.toLocaleString()} 元</p>
  <p>種類　{type}　／　{type==='轉帳'?'轉出':'收付'}　{via}　／　用途　{item}</p><p>{comment}</p></section>
- {id==='C04'&&<details><summary>退回後才開啟 · 補來的模擬發票</summary><div data-invoice="C04" style={{background:'white',padding:16}}><b>練習文具行　FA-0604</b><p>6 月 4 日　筆記本 4 本 × 120 元</p><p>總額 480 元　／　原請款 C04　教學模擬</p></div><p>到「收付與覆核」找到 C04，按「修改」及「附上模擬發票」，再送出覆核。核准後模擬付現並按確認付款。</p></details>}
+ {id==='C04'&&<details><summary>退回後才開啟 · 補來的模擬發票</summary><div data-invoice="C04" style={{background:'white',padding:16}}><b>練習文具行　FA-0604</b><p>6 月 4 日　筆記本 4 本 × 120 元</p><p>總額 480 元　／　原請款 C04　教學模擬</p></div><p>會計退回 C04 後，由出納按下方按鈕開啟原單，核對發票後再送出覆核。核准後模擬付現並按確認付款。</p>{attach?<button onClick={attach}>附上模擬發票並修改原單</button>:<p>僅出納收到 C04 退回單後可補件。</p>}</details>}
  <details><summary>月底盤點表與銀行明細</summary><p>零用金實點　420 元。一般銀行期末　5,505 元。建堂專戶本月無交易及餘額。</p>
  <pre style={{whiteSpace:'pre-wrap'}}>{['02,3000,3000','10,-120,2880','18,1800,4680','21,25,4705','30,800,5505'].map(v=>(month.endsWith('-06')?month:'2026-06')+'-'+v).join('\n')}</pre></details>
  <details><summary>交接與核對答案</summary><p>出納逐筆送審，會計依原單核准或退回。出納完成付款，會計對帳，主管核對收支、驗證備份後鎖帳。收入 6,725 元，支出 800 元，餘絀 5,925 元。這是虛構案例，與歷史帳無關。</p></details></details>

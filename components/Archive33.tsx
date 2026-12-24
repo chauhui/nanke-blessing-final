@@ -53,7 +53,7 @@ export default function Archive33(){
  const records=Object.entries(index.groups).filter(([k])=>!year||k.startsWith(year)).flatMap(([k,entries])=>entries.flatMap(t=>t.lines.map(([code,n])=>[k,t.date+' '+t.id,code+'　'+n])).filter(r=>match(r.join(' '))))
  const all=doc?rows:[...rows,...records]
  return <article><div className={s.row}><h2>歷史帳務 · 唯讀</h2><button onClick={clear}>立即鎖回</button></div>
- <p>共 {index.data.length} 份原檔。115 年六月與九月暫結版分開保存，六月支出差 8,000 元待確認。113 年申報書為掃描件，請查閱原件。</p>
+ <p>共 {index.data.length} 份原檔。115 年六月與九月暫結版分開保存：九月版回溯調整五月其他費用 +24,000 元、六月 +8,000 元，交通費 B 併入 A，待事務所確認定稿。113 年申報書為掃描件，請查閱原件。</p>
  <div className={s.grid}><label>年度<select value={year} onChange={e=>{y(e.target.value);d(0);go(0)}}><option value="">全部年度</option>{years.map(v=><option key={v}>{v}</option>)}</select></label>
  <label>月份（有日期的列）<select value={month} onChange={e=>{m(e.target.value);go(0)}}><option value="">全年</option>{Array.from({length:12},(_,j)=><option key={j}>{j+1}</option>)}</select></label>
  <label>科目、摘要或傳票號<input value={word} onChange={e=>{q(e.target.value);go(0)}}/></label><label>金額（元）<input value={amount} inputMode="numeric" onChange={e=>{a(e.target.value);go(0)}}/></label></div>

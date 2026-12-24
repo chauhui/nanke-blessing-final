@@ -1,14 +1,14 @@
 import type {Book,Entry} from './books'
-import type {Line} from './ledger31'
+import {walletCode,type Line} from './ledger31'
 export const starts=['同工代墊','預支款','小組預支','慈惠借款']
 export const ends:Record<string,string[]>={'歸還代墊':['同工代墊'],'預支核銷':['預支款','小組預支'],'退回預支':['預支款','小組預支'],'收回借款':['慈惠借款']}
 export const extra=[...starts,...Object.keys(ends),'零用金撥補','調整傳票']
-export type Info={maker?:string,makers?:string[],reviewer?:string,ref?:string,party?:string,source?:string,occurred?:string,paid?:string,settled?:string,due?:string,picture?:string,digest?:string}
+export type Info={dest?:string,maker?:string,makers?:string[],reviewer?:string,ref?:string,party?:string,source?:string,occurred?:string,paid?:string,settled?:string,due?:string,picture?:string,digest?:string}
 export type Work={issues?:{id:string,m:string,why:string,resolution?:string}[],versions?:{m:string,label:string,flow:Record<string,number>}[],reopen?:{by:string,m:string,why:string},reconciler?:Record<string,string>}
 export const remaining=(b:Book,z:Entry,skip='')=>z.amount-b.rows.filter(t=>t.id!==skip&&t.source===z.id&&!!ends[t.type]&&t.status!=='退回').reduce((a,t)=>a+t.amount,0)
 export const isSplit=(t:string)=>['調整傳票','複合傳票'].includes(t)
 export function pairs(e:Entry):Line[]|undefined{
- const wallet=e.via==='現金'?'1105':'1110',cost=e.account||'費用／'+e.category,n=e.amount
+ const wallet=walletCode(e.via),cost=e.account||'費用／'+e.category,n=e.amount
  const map:Record<string,string[]>={'同工代墊':[cost,'2100'],'歸還代墊':['2100',wallet],'預支款':['1265',wallet],'小組預支':['1265',wallet],'慈惠借款':['1210',wallet],'收回借款':[wallet,'1210'],'預支核銷':[cost,'1265'],'退回預支':[wallet,'1265'],'零用金撥補':['1105','1110']}
  const p=Object.hasOwn(map,e.type)?map[e.type]:undefined
  if(p)return [[p[0],n],[p[1],-n]]

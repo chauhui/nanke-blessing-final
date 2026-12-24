@@ -2,7 +2,7 @@ import {summary,options,display,unknown} from './accounts34'
 import {details,extra,isSplit,type Info,type Work} from './work32'
 import {ledger,matchBank,validLines,sum,type Line,type Bank} from './ledger31'
 export const types=['奉獻','收入','支出','請款','轉帳']
-export const wallets=['現金','銀行']
+export const wallets=['現金','銀行','建堂專戶']
 export const roles=['出納','會計','管理員']
 export type Entry=Info & {serial?:string,account?:string,corrections?:string[],items?:Line[],id:string,date:string,type:string,via:string,amount:number,note:string,category:string,status:string,reason:string}
 export type Book=Work & {initial?:Line[],since?:string,proof?:Record<string,string[]>,rows:Entry[],opening:number[],checks:Record<string,{bank:number,cash:number}>,closed:string[],events:string[]}
@@ -50,12 +50,13 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  check(pay&&(!x.id||find)&&(!find||['待覆核','退回'].includes(find.status)),'僅出納可修改待覆核或退回的項目。')
  check(e&&typeof e.date==='string'&&e.date.startsWith(m+'-')&&/^20\d\d-\d\d-\d\d$/.test(e.date)&&new Date(e.date+'T00:00Z').toISOString().slice(0,10)===e.date,'請確認日期和所選月份。')
  check((types.includes(e.type)||extra.includes(e.type)||isSplit(e.type))&&wallets.includes(e.via)&&money(e.amount)&&e.amount>0&&clean(e.note,80),'請輸入摘要及正整數金額。')
+ if(e.type==='轉帳')check(!e.dest||(wallets.includes(e.dest)&&e.dest!==e.via),'請選擇不同的轉入帳戶。')
  if(e.type==='零用金撥補')e.via='銀行'
  const list=options(e.type)
  const account=list.length?e.category:undefined
  if(list.length)check(account===unknown||list.includes(account!), '請依單據選科目，或交會計確認。')
  const serial=find?.serial||'NK-'+e.date.replace(/-/g,'')+'-'+(find?.id||id).replace(/-/g,'').slice(0,12).toUpperCase()
- const row={serial,account,...details(b,e,actor,find),items:isSplit(e.type)?e.items:undefined,id:find?.id||id,date:e.date,via:e.via,type:e.type,category:e.type==='轉帳'?'內部轉帳':account||clean(e.category,20)||e.type,note:clean(e.note,80),amount:e.amount,status:'待覆核',reason:''}
+ const row={serial,account,dest:e.type==='轉帳'?(e.dest||(e.via==='現金'?'銀行':'現金')):undefined,...details(b,e,actor,find),items:isSplit(e.type)?e.items:undefined,id:find?.id||id,date:e.date,via:e.via,type:e.type,category:e.type==='轉帳'?'內部轉帳':account||clean(e.category,20)||e.type,note:clean(e.note,80),amount:e.amount,status:'待覆核',reason:''}
  if(find)Object.assign(find,row);else b.rows.push(row)
  action=(find?'修改並重送':'新增')+serial+' '+display(row.category)+' '+row.type+' '+row.amount+' '+row.note
  }else if(op==='reconcile'||op==='close'){

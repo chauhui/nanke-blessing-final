@@ -7,9 +7,9 @@ import s from '@/styles/Books.module.css'
 
 const examples:Record<string,string>={
  '4102-A':'清點單上特別註明十一或什一的奉獻。','4102-B':'例行主日聚會的奉獻，例如清點單上的主日奉獻。','4102-C':'捐款人指明要用於急難救助或慈惠關懷。','4102-D':'已指定其他特定用途，例如指定事工。先確認有沒有專屬科目。','4102-E':'經會計確認屬其他奉獻，例如未歸入前四類的捐款。','7040':'銀行付給教會的存款利息，不含一般匯款。',
- '5508-A':'用掉的辦公文具，例如原子筆、影印紙、筆記本。','5506-A':'租用場地或辦公室的租金，請核對租約。','5514-A':'郵資或通訊費，例如掛號郵資、電話費。',
+ '5508-A':'用掉的辦公文具，例如原子筆、影印紙、筆記本。','5522':'保險費，例如場地或活動保險。','5506-A':'租用場地或辦公室的租金，請核對租約。','5514-A':'郵資或通訊費，例如掛號郵資、電話費。',
  '5550-A':'交通費，例如車票。原表有 A、B 兩種，先向會計確認適用代碼。','5550-B':'交通費，例如車票。無法從金額判斷 A 或 B，請交會計。','5536':'113 年曾用的零星物品購置，例如小型工具，先確認是否沿用。','5536-A':'採購小型物品，例如工具。大額設備須先確認是否列資產。','5538-A':'教育訓練支出，例如課程費，A、E 分類請依核定用途。','5538-E':'教育訓練支出，例如研習費，E 的適用範圍請洽會計。','5545-A':'支付服務報酬，例如委託專人提供服務。',
- '5400-A':'薪資，例如同工月薪，須依核准薪資表代碼。','5400-B':'薪資表列為 B 的支出，另見 5401-A，請先確認年度。','5401-A':'115 年部分報表使用的薪資 B 代碼，請核對定稿。','5620-A':'經確認沒有更適合科目的其他費用，例外支出須附原因。','5620-B':'其他費用 B，請依核定明細使用，不確定就交會計。','6120':'教會對外捐贈，例如捐給其他公益團體。','6570':'按決議保留款項作基金，例如年度提撥，先請會計確認。'
+ '5400-A':'薪資，例如同工月薪，須依核准薪資表代碼。','5400-B':'薪資表列為 B 的支出，另見 5401-A，請先確認年度。','5401-A':'115 年部分報表使用的薪資 B 代碼，請核對定稿。','5620-A':'其他費用 A，歷史帳主要用於聚會餐費與小組活動補助；其他用途須附原因。','5620-B':'其他費用 B，請依核定明細使用，不確定就交會計。','6120':'教會對外捐贈，例如捐給其他公益團體。','6570':'按決議保留款項作基金，例如年度提撥，先請會計確認。'
 }
 const rules:[RegExp,string[]][]=[
  [/主日/,['4102-B']],[/十一|什一/,['4102-A']],[/慈惠|急難|關懷/,['4102-C']],[/指定/,['4102-D']],[/利息|存款息/,['7040']],
@@ -53,12 +53,12 @@ export function Desk({role,month,book,actor,rev,demo}:{role:string,month:string,
  useEffect(()=>{try{mark(JSON.parse(localStorage.getItem(key)||'[]'))}catch{mark([])}},[key])
  const waiting=count('待覆核'),returns=count('退回'),pay=count('待付款')
  const handoff=[returns?'出納補件 '+returns+' 筆':'',waiting?'會計覆核 '+waiting+' 筆':'',pay?'出納付款 '+pay+' 筆':''].filter(Boolean).join('　')
- return <article><small>今日交接　／　{today}</small><h2>{book.closed.includes(month)?'已鎖帳，請確認留存紀錄':handoff||(!rows.length?'出納可開始登錄':book.checks[month]?'已對帳，交主管驗證備份及鎖帳':'待會計核對現金與銀行')}</h2>
+ return <article><small>今日工作台　／　{today}</small><p>工作台依你的職務彙整今天要處理的單據與交接清單：先看哪幾筆在等你，再依清單逐項完成並勾選。勾選只記在這台裝置，不會更動帳本。</p><p>先看哪些單據在等你處理，再核對下方清單。從「下一步」進入作帳頁面。</p><h2>{book.closed.includes(month)?'已鎖帳，請確認留存紀錄':handoff||(!rows.length?'出納可開始登錄':book.checks[month]?'已對帳，交主管驗證備份及鎖帳':'待會計核對現金與銀行')}</h2>
  <p>{label(role)}清單　{flags.filter(Boolean).length} / 3　·　只記本裝置，勾選不會更動帳冊。</p>
  {work[role].map((task,i)=><label key={i} style={{display:'flex',alignItems:'center',gap:10}}><input type="checkbox" checked={!!flags[i]} onChange={e=>{const f=work[role].map((_,j)=>i===j?e.target.checked:!!flags[j]);mark(f);try{localStorage.setItem(key,JSON.stringify(f))}catch{say('此裝置無法保存勾選。')}}}/>{task}</label>)}
- <p>{err}</p><Acceptance key={month+role} role={role} month={month} demo={demo} rev={rev}/></article>
+ <p>{err}</p></article>
 }
-function Acceptance({role,month,demo,rev}:{role:string,month:string,demo:boolean,rev:number}){
+export function Acceptance({role,month,demo,rev}:{role:string,month:string,demo:boolean,rev:number}){
  const [device,choose]=useState(''),[msg,say]=useState(''),[checks,set]=useState<string[]>([]),[busy,lock]=useState(false)
  async function submit(result=''){
  lock(true)

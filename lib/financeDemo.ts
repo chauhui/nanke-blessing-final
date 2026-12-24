@@ -12,14 +12,14 @@ import type { PoolClient } from 'pg'
 class Block extends Error {}
 function ok(v:unknown,msg='請重新登入並確認你的練習權限。'): asserts v {if(!v)throw new Block(msg)}
 const hash=(x:string)=>createHash('sha256').update(x).digest('hex')
-function key(){const k=process.env.LAB292_KEY;ok(k&&/^[a-f0-9]{64}$/i.test(k),'練習服務尚未啟用。');return Buffer.from(k,'hex')}
+function key(tag=''){const k=(tag.startsWith('books')?process.env.LAB292_KEY_BOOKS:process.env.LAB292_KEY_PRACTICE)||process.env.LAB292_KEY;ok(k&&/^[a-f0-9]{64}$/i.test(k),'服務尚未啟用。');return Buffer.from(k,'hex')}
 function seal(x:string,tag:string){
- const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key(),iv)
+ const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key(tag),iv)
  c.setAAD(Buffer.from(tag))
- return Buffer.concat([iv,c.update(x,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
+ return 'v1.'+Buffer.concat([iv,c.update(x,'utf8'),c.final(),c.getAuthTag()]).toString('base64')
 }
 function unseal(x:string,tag:string){
- const raw=Buffer.from(x,'base64'),d=createDecipheriv('aes-256-gcm',key(),raw.subarray(0,12))
+ const raw=Buffer.from(x.startsWith('v1.')?x.slice(3):x,'base64'),d=createDecipheriv('aes-256-gcm',key(tag),raw.subarray(0,12))
  d.setAAD(Buffer.from(tag));d.setAuthTag(raw.subarray(-16))
  return Buffer.concat([d.update(raw.subarray(12,-16)),d.final()]).toString('utf8')
 }
@@ -74,13 +74,18 @@ export async function demo(req:NextApiRequest,res:NextApiResponse){
  if(account)await db.query("update nk_demo292.accounts set failures=(failures+1)%8,blocked=case when failures>=7 then now()+interval '2 minutes' else null end where uid=$1",[name])
  return finish({error:'帳密有誤或帳號已到期。連續錯誤 8 次請等兩分鐘。'})
  }
+ const prior=await one('select sid from nk_demo292.learners where uid=$1 and until_at>now() for update',[name])
+ if(prior?.sid)await db.query('insert into nk_books3.audit(actor,action) values($1,$2)',['demo:login','替換登入 '+hash('device36:'+prior.sid)])
  const token=randomBytes(32).toString('hex')
  await db.query("update nk_demo292.accounts set failures=0,blocked=null where uid=$1",[name])
  await db.query("update nk_demo292.learners set sid=$1,until_at=now()+interval '2 hours' where uid=$2",[hash(token),name])
  return finish({stage:'reload',token})
  }
  const l=await one('select l.*,a.duty from nk_demo292.learners l join nk_demo292.accounts a using(uid) where l.sid=$1 and until_at>now() and expires>now()'+(['ping','status'].includes(op)?'':' for update of l'),[hash(req.headers.authorization||'')])
- if(!l)return finish({stage:'login'})
+ if(!l){
+ const moved=req.headers.authorization&&await one("select 1 from nk_books3.audit where actor='demo:login' and action=$1 and at>now()-interval '2 hours'",['替換登入 '+hash('device36:'+hash(req.headers.authorization))])
+ return finish({stage:'login',msg:moved?'此帳號已在其他裝置或分頁登入，這裡已登出。請在新裝置繼續。':req.headers.authorization?'登入已失效，請重新登入。':''})
+ }
  const uid=l.uid,role=l.duty
  if(op==='exit'){await db.query('update nk_demo292.learners set sid=null where uid=$1',[uid]);return finish({stage:'login'})}
  const log=(a:string,d?:string,rev?:number)=>db.query('insert into nk_demo292.events(uid,duty,action,rev) values($1,$2,$3,$4)',[uid,d,a,rev])

@@ -24,7 +24,7 @@ const courses:Record<string,Step[]>={
  {page:'對帳與月結',title:'把存摺和帳本放在一起比',slip:'6 月 30 日　一般銀行存摺',evidence:'本月只有 6 月 2 日存入 3,000 元。帳上同日入款 3,000 元。存摺餘額 3,000 元。',action:'填存摺最後一行的餘額。手上的現金 120 元另外核對。',field:'一般銀行餘額（元）',amount:3000,submit:'確認對帳',hint:'存摺最後一行是 3000，這格只填銀行的錢。',why:'現金和銀行要分開。一般銀行餘額是 3,000 元。',result:'銀行與現金都相符。實際作帳也要逐筆核對日期、金額和餘額。'},
  {page:'帳務與報表',title:'算本月收進來減掉花出去的錢',slip:'6 月 30 日　收支表',evidence:'奉獻收入 3,600 元　文具費 480 元',action:'把收入減掉支出，填入本月剩下的錢。報表把它叫作「餘絀」。',field:'本月餘絀（元）',amount:3120,submit:'核對月報',hint:'3,600 − 480 ＝ 3,120。',why:'轉存銀行的 3,000 元沒有花掉，不能扣除。',result:'本月餘絀 3,120 元。請交財務主管檢查並鎖帳。'}],
  管理員:[
- {page:'我的工作台',title:'確認這個月從多少錢開始',slip:'6 月 1 日　上月交接表',evidence:'現金 0 元　一般銀行 0 元　本月尚未登記任何交易',action:'「期初」就是一開始有多少錢。請照交接表核對現金，不要把今天的奉獻加進去。',field:'期初現金（元）',amount:0,submit:'確認期初',hint:'交接表寫現金 0 元，請輸入 0。',why:'期初只看上月底留下的錢，這次是 0 元。',result:'期初已確認。接下來由出納登記，會計負責核准。'},
+ {page:'今日工作',title:'確認這個月從多少錢開始',slip:'6 月 1 日　上月交接表',evidence:'現金 0 元　一般銀行 0 元　本月尚未登記任何交易',action:'「期初」就是一開始有多少錢。請照交接表核對現金，不要把今天的奉獻加進去。',field:'期初現金（元）',amount:0,submit:'確認期初',hint:'交接表寫現金 0 元，請輸入 0。',why:'期初只看上月底留下的錢，這次是 0 元。',result:'期初已確認。接下來由出納登記，會計負責核准。'},
  {page:'收付與覆核',title:'確認有另一個人檢查',slip:'6 月 4 日　文具請款 C04',evidence:'請款 480 元　出納已送出　會計退回，請補發票',action:'先確認這張退件應交給誰。',choices:['請出納補原單','直接讓出納付款'],right:'請出納補原單',submit:'確認交接',hint:'會計還沒核准，先請出納補件。',why:'缺發票的單據不能先付款。',result:'出納補件，會計核准，出納付款。三個動作都留有紀錄。'},
  {page:'帳務與報表',title:'看出兩份報表的差異',slip:'6 月 30 日　月報初稿',evidence:'已核准發票 480 元　系統支出 480 元　事務所初稿 840 元',action:'先把兩份支出數字比較，再決定能不能結帳。',choices:['可以結帳','請會計查差額'],right:'請會計查差額',submit:'確認處理',hint:'840 元和 480 元相差 360 元。先查明哪裡有誤。',why:'兩份支出相差 360 元，現在不能鎖帳。',result:'會計已查證，事務所更正為 480 元。兩份支出相符。'},
  {page:'對帳與月結',title:'核對月底還有多少錢',slip:'6 月 30 日　會計交接表',evidence:'現金 120 元　一般銀行 3,000 元　沒有其他帳戶',action:'將現金和銀行相加，確認帳上合計。',field:'現金加銀行（元）',amount:3120,submit:'核對合計',hint:'120 ＋ 3,000 ＝ 3,120。',why:'兩個地方的錢都要算，合計 3,120 元。',result:'實點和存摺與帳上相符。會計已完成對帳。'},
@@ -71,8 +71,8 @@ export default function Learning({role,demo,go,training}:{role:string,demo:boole
  <small>個人模擬　·　只保存進度，不會改到共用帳</small>
  {pos!==null&&<><div style={{display:'flex',gap:4,margin:'12px 0 20px'}} aria-label={'已完成 '+i+' 步'}>{Array.from({length:count},(_,n)=><span key={n} style={{height:6,flex:1,borderRadius:4,background:n<i?'#315744':n===i?'#c27d42':'#e7e1d5'}}/>)}</div>
  {result?<div role="status"><h2>第 {i} 步完成</h2><p style={{marginBottom:20}}>{result}</p>{button(i===count?'看學習結果':'下一步　'+step.title,()=>show(''))}</div>:
- i>=count?<><h2>完成 {count} / {count}　{name}練習</h2><p>已保存進度。{track===0?'你可以回工作台，和同工用模擬資料一起練習。':'可從補充教材選其他課程。'}</p>
- <div className={s.row} style={{marginTop:18}}>{button('回到我的工作台',()=>go('我的工作台'))}<button disabled={busy} onClick={()=>{if(confirm('重新開始這一課？'))void submit(true)}}>再做一次</button></div></>:
+ i>=count?<><h2>完成 {count} / {count}　{name}練習</h2><p>已保存進度。{track===0?'你可以回今日工作，和同工用模擬資料一起練習。':'可從補充教材選其他課程。'}</p>
+ <div className={s.row} style={{marginTop:18}}>{button('回到今日工作',()=>go('今日工作'))}<button disabled={busy} onClick={()=>{if(confirm('重新開始這一課？'))void submit(true)}}>再做一次</button></div></>:
  track===0?<><small>第 {i+1} / 6 步　·　{step.page}</small><h2>{step.title}</h2>
  <div style={{background:'#f4f0e7',padding:'14px 18px',borderLeft:'4px solid #b37843',borderRadius:6,margin:'12px 0'}}><strong>{step.slip}</strong><p>{step.evidence}</p></div>
  <p style={{marginBottom:14}}>{step.action}</p>

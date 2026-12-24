@@ -39,7 +39,7 @@ export default function Finance(){
  }
  useEffect(()=>{function back(e:Event){if(mode!=='共同作帳'){e.preventDefault();tab('共同作帳');clear()}}window.addEventListener('books-back',back);return ()=>window.removeEventListener('books-back',back)},[mode])
  const ping=useRef(()=>{});ping.current=()=>{if(d?.stage==='room'&&!document.hidden)void ask('ping')}
- useEffect(()=>{alive.current=true;void ask();const t=setInterval(()=>ping.current(),5000);return()=>{alive.current=false;clearInterval(t)}},[])
+ useEffect(()=>{alive.current=true;void ask();const t=setInterval(()=>ping.current(),2000);return()=>{alive.current=false;clearInterval(t)}},[])
  const b=(text:string,fn:()=>void,main=false)=><button disabled={busy} className={main?s.primary:''} onClick={fn}>{text}</button>
  const stage=d?.stage,n=d?.log?.length||0,current=jobs[n],annual=mode==='全年練習',pos=(annual?d?.annual:d?.lesson)||0
  const totals=[5,6,7,8].map((k,i)=>jobs.slice(0,n).reduce((sum,t)=>sum+Number(t[k]),[2000,8000,0,0][i]))
@@ -47,7 +47,7 @@ export default function Finance(){
  const auth=stage==='invite'
  return <><Head><title>財務練習室｜南科福氣教會</title><meta name="robots" content="noindex,nofollow"/></Head><NavBar/><div className={s.wrap}>
  <section><a href="/member">← 會員專區</a><span>／　同工培訓</span></section>
- <header><small>FINANCE PRACTICE　·　共同練習</small><h1>財務練習室{stage==='room'?'　／　'+d?.role:''}</h1>全程使用虛擬資料。這裡不會讀寫正式帳，請勿輸入真實帳務或個資。</header>
+ <header><small>FINANCE PRACTICE　·　共同練習</small><h1>財務練習室{stage==='room'?'　／　'+d?.role:''}</h1>三位同工依職務接力完成同一輪作帳。</header>
  {msg&&<p role="status" className={s.message}>{msg}</p>}
  {!d?<article>{busy?'正在確認會員資格…':b('重新連線',()=>ask())}</article>:stage!=='room'?<article><small>限定受邀同工</small><h2>{auth?'領取你的練習職務':d.role+'・動態驗證'}</h2>
  {auth?<p>請用自己的已核准會員帳號，輸入負責人交給你的一次性邀請碼。綁定後不能與其他人交換職務。</p>:stage==='activate'?<><p>確認職務正確後，請在 10 分鐘內用驗證器 App 掃描，再輸入六位數。請保留驗證器設定，不要分享圖片。</p><img src={d.qr} width="216" height="216" alt="個人驗證器綁定碼"/></>:<p>請從個人驗證器輸入六位數。每次驗證可使用 30 分鐘，離開共用電腦前請同時登出會員。</p>}
@@ -62,7 +62,7 @@ export default function Finance(){
  {stale?b('更新後再試',()=>ask(),true):b('確認送出',()=>answer!==''&&choice?ask('send',{amount:Number(answer),choice,rev:d.rev,attach}):say('請選處理方式並填金額。'),true)}</>:<p className={s.badge}>請等{current[0]}接手。頁面每 5 秒檢查進度，等待時可先做個人練習。</p>}</>:<><h2>本輪模擬月結已鎖定</h2><p>請主管檢查紀錄及備份，再開始下一輪。</p>{d.role==='主管'&&b('保留快照並開新一輪',()=>{if(confirm('封存本輪並重新練習？'))void ask('restart',{rev:d.rev})})}</>}
  </article><article><h2>交接紀錄</h2>{!n&&'請出納先開始。'}{d.log.slice().reverse().map((t,i)=><details key={i}><summary>{t.role}　{t.title}　{fmt(t.amount)} 元</summary>{when(t.at)}　{t.choice}</details>)}</article></div>
  <aside><article><small>本輪餘額　／　版本 {d.rev}</small><h2>錢在哪裡？</h2>{['零用金','一般銀行','本月收入','本月支出'].map((x,i)=><p key={x}>{x}　{fmt(totals[i])} 元</p>)}<p className={s.badge}>本月餘絀　{fmt(totals[2]-totals[3])} 元</p></article><article><h2>交接方式</h2>用各自的帳號登入同一個練習室。每筆送出後看交接紀錄。若中斷，請先更新確認是否已送達。</article></aside></div>:
- mode==='同工指南'?<>{guides.map(g=><article key={g[0]}><h2>{g[0]}</h2>{g.slice(1).map((v,i)=><p key={i}>{i+1}　{v}</p>)}</article>)}<article>雲端只使用虛擬資料。</article></>:
+ mode==='同工指南'?<>{guides.map(g=><article key={g[0]}><h2>{g[0]}</h2>{g.slice(1).map((v,i)=><p key={i}>{i+1}　{v}</p>)}</article>)}</>:
  mode==='驗收與備份'?<><article><h2>共用帳快照</h2>送出後自動保存，另排程每日備份。還原檢查會在獨立區讀回練習資料與課程進度，不覆寫現況。<p>{b('立即備份到兩處',()=>ask('backup'),true)}</p>
  {d.copies.map(t=><details key={t.id}><summary>{when(t.at)}　{t.kind}　{t.remote?'兩處已存':'資料庫快照'}</summary>{t.verified_at?'上次核對 '+when(t.verified_at):'尚未試還原'}　{b('驗證還原',()=>ask('restore',{id:t.id}))}</details>)}</article>
  <article><h2>操作與驗收紀錄</h2>{d.events.map((z,i)=><p key={i}>{when(z.at)}　{z.duty}　{z.action}</p>)}</article></>:

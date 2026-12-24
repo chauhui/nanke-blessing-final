@@ -28,7 +28,7 @@ export function BankReview({r,m,submit,busy}:{r:Result,m:string,submit:(v:object
  const [local,setLocal]=useState(false)
  const data:Bank[][]=[]
  let ready=true
- return <section><p>請用模擬對帳單。逐行貼入日期、收支及交易後餘額。支出加負號，金額不加千分位。系統按日期與金額一對一勾稽，並驗算每筆餘額。</p>
+ return <section><p>逐行貼入銀行對帳單：日期、收支及交易後餘額。支出加負號，金額不加千分位。系統按日期與金額一對一勾稽，並驗算每筆餘額。</p>
  {['1110','1111'].map((k,i)=>{
  let info
  try{data[i]=parse(text[i]);info=matchBank(r,k,data[i],m)}

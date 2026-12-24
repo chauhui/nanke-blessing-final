@@ -6,13 +6,14 @@ export type Bank=[string,number,number]
 export type Detail={account:string,amount:number,date:string,note:string,id:string}
 export const codes:Record<string,string>={'1105':'零用金','1110':'一般銀行','1111':'建堂專戶','1210':'應收款','1265':'暫付款','1500':'固定資產','2100':'應付款','2145':'代收款','2990':'其他負債','3110':'基金','3110A':'指定基金','3111':'準備基金孳息','3533':'累積餘絀','5536':'雜項購置（歷史）',...subjects}
 export const title=(k:string)=>k+(codes[k]?' '+codes[k]:'')
-export const validLines=(v:Line[])=>Array.isArray(v)&&v.length>=2&&v.length<=250&&v.every(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&/^[1-7]\d{3}(-?[A-Z0-9]{1,5})?$/.test(x[0])&&Number.isSafeInteger(x[1])&&x[1]!==0&&Math.abs(x[1])<=999999999)&&!v.reduce((s,x)=>s+x[1],0)
+export const walletCode=(w:string)=>w==='現金'?'1105':w==='建堂專戶'?'1111':'1110'
+export const validLines=(v:Line[])=>Array.isArray(v)&&v.length>=2&&v.length<=250&&v.every(x=>Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&Object.hasOwn(codes,x[0])&&Number.isSafeInteger(x[1])&&x[1]!==0&&Math.abs(x[1])<=999999999)&&!v.reduce((s,x)=>s+x[1],0)
 export const sum=(a:Line[])=>a.reduce((s,[,n])=>s+Math.max(n,0),0)
 export function journalLines(e:Entry):Line[]{
  if(e.items)return e.items
  const paired=pairs(e);if(paired)return paired
- const w=e.via==='現金'?'1105':'1110',n=e.amount
- if(e.type==='轉帳')return [[w==='1105'?'1110':'1105',n],[w,-n]]
+ const w=walletCode(e.via),n=e.amount
+ if(e.type==='轉帳'){const dest=e.dest?walletCode(e.dest):(w==='1105'?'1110':'1105');return [[dest,n],[w,-n]]}
  if(e.account&&Object.hasOwn(subjects,e.account))return /^[47]/.test(e.account)?[[w,n],[e.account,-n]]:[[e.account,n],[w,-n]]
  if(e.type==='收入'||e.type==='奉獻')return [[w,n],[(e.type==='收入'?'其他收入／':'奉獻／')+e.category,-n]]
  return [['費用／'+e.category,n],[w,-n]]

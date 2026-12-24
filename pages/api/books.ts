@@ -22,7 +22,12 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  let duties:string[]=[];let uid='',role='',owner=false,history=false
  if(demo){
  const a=await one('select a.uid,a.duty from nk_demo292.accounts a join nk_demo292.learners l using(uid) where sid=$1 and until_at>now() and expires>now()',[createHash('sha256').update(req.headers.authorization||'').digest('hex')])
- allow(a);uid=a.uid;role=a.duty==='主管'?'管理員':a.duty
+ if(!a){
+ const sid=createHash('sha256').update(req.headers.authorization||'').digest('hex')
+ const moved=await one("select 1 from nk_books3.audit where actor='demo:login' and action=$1 and at>now()-interval '2 hours'",['替換登入 '+createHash('sha256').update('device36:'+sid).digest('hex')])
+ return await done({expired:true,error:moved?'此帳號已在其他裝置或分頁登入。請在新裝置繼續，先核對最後一筆，請勿重送。':'登入已失效，請重新登入後核對最後一筆。'})
+ }
+ uid=a.uid;role=a.duty==='主管'?'管理員':a.duty
  }else{
  uid=session?.user?.id||''
  const u=await one('select is_admin,role from users where id=$1 and is_approved and not must_change_password and auth_version=$2',[uid,session?.user?.authVersion||1])
@@ -92,14 +97,22 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  return await done(await one('select pos from nk_books3.learning where actor=$1 and duty=$2 and track=$3',args)||{pos:0})
  }
  const reading=x.op==='read'
+ const ticket=typeof x.ticket==='string'&&/^[a-f0-9-]{36}$/.test(x.ticket)?x.ticket:''
+ const proof='送出36 '+role+' '+ticket
  let b=await one('select * from nk_books3.books where area=$1'+(reading?'':' for update'),[area])
  if(!b){
  await query('insert into nk_books3.books(area,doc) values($1,$2) on conflict do nothing',[area,blank()])
  b=await one('select * from nk_books3.books where area=$1 for update',[area])
  }
+ // Check the receipt under the same ledger lock used for all changes.
+ if(ticket&&x.op==='receipt'){
+ const hit=await one('select 1 from nk_books3.audit where actor=$1 and action=$2',[area+':'+uid,proof])
+ return await done({received:!!hit,rev:b.rev})
+ }
+ if(!reading&&ticket)allow(!(await one('select 1 from nk_books3.audit where actor=$1 and action=$2',[area+':'+uid,proof])),'此筆已儲存，請重新整理。')
  if(reading&&x.rev===b.rev&&JSON.stringify(duties)===JSON.stringify(x.duties)&&role===x.role&&history===x.history&&owner===x.owner)return await done({same:true})
  if(x.op==='compare'||x.op==='verify'){
- allow(role==='管理員')
+ allow(role==='管理員'&&!demo,'示範帳號不開放備份還原操作。')
  const copy=await one('select id,area,rev,doc,object_path from nk_books3.copies where area=$1 and id=$2',[area,x.copy])
  allow(copy)
  if(x.op==='verify'){await check32(db,copy);await audit('隔離還原驗證 '+copy.id);return await done({verified:true,remote:!!copy.object_path})}
@@ -111,7 +124,7 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  allow(x.rev===b.rev,'其他同工已更新，請按重新整理再核對。')
  let action=''
  if(['snapshot','restore','mirror'].includes(x.op)){
- allow(role==='管理員')
+ allow(role==='管理員'&&!demo,'示範帳號不開放備份還原操作。')
  if(x.op==='restore'){
  const copy=await one('select doc from nk_books3.copies where area=$1 and id=$2',[area,x.copy])
  allow(copy&&JSON.stringify(copy.doc.closed)===JSON.stringify(b.doc.closed),'不能還原至其他鎖帳階段。')
@@ -129,10 +142,12 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  }
  allow(Buffer.byteLength(JSON.stringify(b.doc))<3200000,"目前試用帳已達儲存上限，請縮小附件。")
  await query("insert into nk_books3.copies(area,rev,doc,kind) select area,rev,doc,$2 from nk_books3.books where area=$1",[area,x.op==='snapshot'?'手動':'異動前'])
+ await query("delete from nk_books3.copies where area=$1 and kind='異動前' and id not in (select id from nk_books3.copies where area=$1 and kind='異動前' order by id desc limit 60)",[area])
  await query('update nk_books3.books set rev=rev+1,doc=$2 where area=$1',[area,b.doc]);b.rev++
  await audit(action)
+ if(ticket)await audit(proof)
  }
- const copies=role==='管理員'?(await query('select id,at,rev,kind,checked_at,object_path is not null as remote from nk_books3.copies where area=$1 order by id desc limit 60',[area])).rows:[]
+ const copies=role==='管理員'&&reading?(await query('select id,at,rev,kind,checked_at,object_path is not null as remote from nk_books3.copies where area=$1 order by id desc limit 60',[area])).rows:undefined
  const course=reading&&x.rev===-1?(await one('select pos from nk_books3.learning where actor=$1 and duty=$2 and track=0',[actor+'-lab33',role]))?.pos||0:undefined
  return await done({course,actor,owner,duties,role,history,rev:b.rev,book:b.doc,copies})
  }catch(e){

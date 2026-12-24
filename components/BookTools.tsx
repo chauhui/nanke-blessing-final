@@ -1,15 +1,18 @@
 import {useState} from 'react'
 import {roles} from '@/lib/books'
 import s from '@/styles/Books.module.css'
-export async function call(demo:boolean,body:object){
- const res=await fetch('/api/books/',{method:'POST',headers:{'Content-Type':'application/json','X-Books':'3',...(demo?{'X-Demo':'1',Authorization:sessionStorage.getItem('demo292')||''}:{})},body:JSON.stringify(body)})
- return res.json()
+export async function call(demo:boolean,body:object,signal?:AbortSignal){
+ const res=await fetch('/api/books/',{signal,method:'POST',headers:{'Content-Type':'application/json','X-Books':'3',...(demo?{'X-Demo':'1',Authorization:sessionStorage.getItem('demo292')||''}:{})},body:JSON.stringify(body)})
+ const r=await res.json()
+ if(demo&&r.expired)window.dispatchEvent(new CustomEvent('demo-ended',{detail:r.error}))
+ if(res.status>=500)throw Error('連線未確認')
+ return r
 }
 export function Table({cols,rows}:{cols:string[],rows:(string|number)[][]}){
  const csv=()=>{
  const quote=(x:string|number)=>'"'+String(x).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"'
  const url=URL.createObjectURL(new Blob(['\ufeff'+[cols,...rows].map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
- const a=document.createElement('a');a.href=url;a.download='試用帳-'+cols[0]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+ const a=document.createElement('a');a.href=url;a.download='財務帳務-'+cols[0]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
  return <><div className={s.scroll}><table><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{typeof v==='number'?v.toLocaleString('zh-TW'):v}</td>)}</tr>)}</tbody></table></div><p>{rows.length} 筆　<button onClick={csv}>下載 CSV</button></p></>
 }
 type Voucher={date:string,id:string,note?:string,lines:[string,number][]}

@@ -72,6 +72,7 @@ export async function daily(req:NextApiRequest,res:NextApiResponse){
  for(const row of copies.rows){
  await mirror32(db,row)
   }
+ await verifyArchive33(db)
  await db.query("delete from nk_lab292.copies where kind='操作' and at<now()-interval '30 days'")
  return res.json({ok:true})
  }catch{await db.query('rollback');return res.status(503).json({ok:false})}finally{db.release()}
@@ -214,4 +215,19 @@ export async function check32(db:PoolClient,row:Copy32){
  ok((await db.query('select doc=$1::jsonb as same from pg_temp.check_books32',[row.doc])).rows[0]?.same,'還原內容不符')
  await db.query('update nk_books3.copies set checked_at=now() where id=$1',[row.id])
  }finally{await db.query('drop table if exists pg_temp.check_books32')}
+}
+
+async function verifyArchive33(db:PoolClient){
+ const chunks=await db.query('select doc,part,pieces,payload from nk_books3.archive33 order by doc,part')
+ if(!chunks.rows.length)return
+ const bytes=Buffer.from(JSON.stringify(chunks.rows.map(x=>[x.doc,x.part,x.pieces,x.payload.toString('base64')])))
+ const digest=createHash('sha256').update(bytes).digest('hex')
+ const path='archive33/'+digest+'.enc'
+ const last=(await db.query('select path from nk_books3.vault_checks where doc=0')).rows[0]
+ if(last?.path!==path)await put(path,bytes,{access:'private',contentType:'application/octet-stream',addRandomSuffix:false,allowOverwrite:true})
+ const data=await get(path,{access:'private'})
+ ok(data&&data.statusCode===200,'無法回讀歷史副本')
+ const copy=Buffer.from(await new Response(data.stream).arrayBuffer())
+ ok(copy.equals(bytes),'歷史副本不相符')
+ await db.query('insert into nk_books3.vault_checks values(0,$1,now()) on conflict(doc) do update set path=excluded.path,verified=now()',[path])
 }

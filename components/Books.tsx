@@ -1,3 +1,4 @@
+import Learning from './Learning32'
 import {Info32,Tracking,Compare} from './Work32'
 import {extra,isSplit,starts} from '@/lib/work32'
 import {Split,BankReview,Reports} from './Journal31'
@@ -75,7 +76,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {tab===home&&<><article><small>今日待辦 · {label(role)}</small><p>{pay?'退回 '+pending.filter(z=>z.status==='退回').length+' 筆，待付款 '+pending.filter(z=>z.status==='待付款').length+' 筆。':''}{audit?'待覆核 '+pending.filter(z=>z.status==='待覆核'&&z.maker!==d?.actor&&!z.makers?.includes(d?.actor||'')).length+' 筆。':''}{admin?'請檢查備份與月結。':''}</p>
  {r.cash<2000&&<p className={s.notice}>零用金低於 2,000 元（試用提醒值），請先盤點再撥補。</p>}<small>下一步</small><h2>{locked?'本月已結帳':pending.length?'本月有 '+pending.length+' 筆待處理':rows.length?'核對現金和銀行餘額':'開始這個月的工作'}</h2>
  <p>{pay?'先選擇月份，再登錄收支。請款核准後，出納須另按確認付款。':'請依原單核對日期、摘要和金額，有疑問就退回並註明原因。'}{admin?' 請以不同帳號分工作帳及覆核。':''}</p>
- {button('前往'+route,()=>go(route),true)}　{button('看操作教學',()=>go(learn))}</article>
+ {button('前往'+route,()=>go(route),true)}　{button('看'+label(role!)+'教學與指南',()=>go(learn))}</article>
  {admin&&!book.rows.length&&!locked&&<article><h2>首次設定期初餘額</h2><p>第一筆登錄前可設定。若從零開始可略過。</p>{amounts}{button('儲存期初',()=>run('opening',values))}
  <details><summary>進階期初 · 基金、應收付和固定資產</summary>以選定月份為起始，請填全數期初科目。<Split items={base} onChange={initial}/>{button('儲存完整期初',()=>run('opening',{initial:base,bank:0,cash:0}))}</details></article>}
  <article><h2>本月概況</h2>{stats}<p>只計已入帳項目。現金和銀行含以前月份結餘。</p>
@@ -120,10 +121,6 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {tab===backup&&<article><h2>異動紀錄</h2>{admin&&<><p>每次變更前保存快照。「每日 · 兩處已比對」表示當次每日副本已回讀比對。還原會取代目前試用帳，並保留還原前副本。不能跨越鎖帳狀態。</p>{button('立即備份',()=>run('snapshot'))}　{button('加密異地備份並試還原',()=>run('mirror'))}{other&&<Compare a={other} b={book} m={m}/>}
  <details><summary>查看試用帳快照</summary>{d?.copies.map(t=><p key={t.id}>{t.kind}　{new Date(t.at).toLocaleString('zh-TW')}　版本 {t.rev}　{button('版本比較',()=>run('compare',{copy:t.id}))} {button('驗證還原',()=>run('verify',{copy:t.id}))} {button('還原 #'+t.id,()=>{if(confirm('還原到版本 '+t.rev+'？'))void run('restore',{copy:t.id})})}</p>)}</details></>}
  {book.events.map((v,i)=><p key={i}>{v}</p>)}</article>}
- {tab===learn&&<article><h2>第一次使用</h2><p>請由出納送單、會計覆核、財務主管鎖帳。請以虛構金額練習。</p><p>出納　選日常作帳 → 奉獻 → 現金 3,600 元 → 摘要填「清點 A01」→ 送出覆核。</p>
- <p>會計　在收付與覆核找到 A01，確認金額後核准。若有誤，填寫原因退回，出納修改後重新送審。</p>
- <p>出納　選轉帳，從現金轉出 3,000 元。核准後，若期初為零，應剩現金 600 元、銀行 3,000 元。</p>
- <p>會計　檢查報表、核對銀行逐筆明細與期末餘額。財務主管先備份再鎖帳。範例轉帳如在 1 日，銀行明細填入 {m}-01,3000,3000。</p>
- {training?button('開啟原有 18 步、全年練習及指南',training,true):<a href="/member/finance/">進入 V2.9.2 教學及同工指南（保留原邀請及驗證）</a>}<p>更早的教材與原帳留在原電腦下載資料夾 NKBBC-V2.9.1，請以 Start.cmd 開啟。</p></article>}
+ {tab===learn&&<Learning key={role} role={role!} demo={demo} go={go} training={training}/>}
  </>}</main>
 }

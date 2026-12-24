@@ -60,6 +60,19 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  if(!role&&x.op==='read')return await done({owner,role})
  allow(roles.includes(role))
  const actor=createHash('sha256').update(area+':'+uid).digest('hex')
+ if(x.op==='study'){
+ const {track,pos,next}=x
+ allow(x.role===role&&Number.isInteger(track)&&track>=0&&track<=2)
+ const args=[actor,role,track]
+ if(next!==undefined){
+ allow(Number.isInteger(pos)&&pos>=0&&pos<=[1,18,12][track]&&(next===0||next===pos+1&&next<=[1,18,12][track]))
+ await query('insert into nk_books3.learning(actor,duty,track) values($1,$2,$3) on conflict do nothing',args)
+ const changed=await one('update nk_books3.learning set pos=$4 where actor=$1 and duty=$2 and track=$3 and pos=$5 returning pos',[...args,next,pos])
+ allow(changed,'另一裝置已更新進度，請重新開啟課程。')
+ return await done(changed)
+ }
+ return await done(await one('select pos from nk_books3.learning where actor=$1 and duty=$2 and track=$3',args)||{pos:0})
+ }
  const reading=x.op==='read'
  let b=await one('select * from nk_books3.books where area=$1'+(reading?'':' for update'),[area])
  if(!b){

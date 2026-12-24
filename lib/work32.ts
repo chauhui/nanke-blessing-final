@@ -8,7 +8,7 @@ export type Work={issues?:{id:string,m:string,why:string,resolution?:string}[],v
 export const remaining=(b:Book,z:Entry,skip='')=>z.amount-b.rows.filter(t=>t.id!==skip&&t.source===z.id&&!!ends[t.type]&&t.status!=='退回').reduce((a,t)=>a+t.amount,0)
 export const isSplit=(t:string)=>['調整傳票','複合傳票'].includes(t)
 export function pairs(e:Entry):Line[]|undefined{
- const wallet=e.via==='現金'?'1105':'1110',cost='費用／'+e.category,n=e.amount
+ const wallet=e.via==='現金'?'1105':'1110',cost=e.account||'費用／'+e.category,n=e.amount
  const map:Record<string,string[]>={'同工代墊':[cost,'2100'],'歸還代墊':['2100',wallet],'預支款':['1265',wallet],'小組預支':['1265',wallet],'慈惠借款':['1210',wallet],'收回借款':[wallet,'1210'],'預支核銷':[cost,'1265'],'退回預支':[wallet,'1265'],'零用金撥補':['1105','1110']}
  const p=Object.hasOwn(map,e.type)?map[e.type]:undefined
  if(p)return [[p[0],n],[p[1],-n]]
@@ -28,7 +28,7 @@ export function details(b:Book,e:Entry,actor:string,find?:Entry){
  const picture=trim(e.picture,240001),digest=trim(e.digest,100)
  check(!picture||(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(picture)&&picture.length<=240000&&digest),'附件須為壓縮後的 JPEG。')
  check(!b.rows.some(z=>z.id!==find?.id&&((ref&&z.ref===ref)||(digest&&z.digest===digest))),'憑證號或附件重複，請查原單。')
- return {makers:Array.from(new Set([...(find?.makers||[]),...(find?.maker?[find.maker]:[]),actor])),maker:actor,reviewer:'',ref,party:party||r?.party||'',source:ends[e.type]||e.type==='調整傳票'?source:'',occurred:date(e.occurred)||e.date,paid:date(e.paid),settled:date(e.settled),due:date(e.due),picture,digest}
+ return {makers:Array.from(new Set([...(find?.makers||[]),...(find?.maker?[find.maker]:[]),actor])),maker:actor,reviewer:'',ref,party:party||r?.party||'',source:ends[e.type]||e.type==='調整傳票'?source:'',occurred:['支出','請款','同工代墊','預支核銷'].includes(e.type)?date(e.occurred)||e.date:'',paid:['支出','歸還代墊','預支款','小組預支','慈惠借款'].includes(e.type)?date(e.paid)||e.date:'',settled:e.type==='預支核銷'?date(e.settled)||e.date:'',due:date(e.due),picture,digest}
 }
 
 export function cashQueue(book:Book){

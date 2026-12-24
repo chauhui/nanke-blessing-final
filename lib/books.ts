@@ -1,9 +1,10 @@
+import {summary,options,display,unknown} from './accounts34'
 import {details,extra,isSplit,type Info,type Work} from './work32'
 import {ledger,matchBank,validLines,sum,type Line,type Bank} from './ledger31'
 export const types=['奉獻','收入','支出','請款','轉帳']
 export const wallets=['現金','銀行']
 export const roles=['出納','會計','管理員']
-export type Entry=Info & {items?:Line[],id:string,date:string,type:string,via:string,amount:number,note:string,category:string,status:string,reason:string}
+export type Entry=Info & {serial?:string,account?:string,corrections?:string[],items?:Line[],id:string,date:string,type:string,via:string,amount:number,note:string,category:string,status:string,reason:string}
 export type Book=Work & {initial?:Line[],since?:string,proof?:Record<string,string[]>,rows:Entry[],opening:number[],checks:Record<string,{bank:number,cash:number}>,closed:string[],events:string[]}
 export const blank=():Book=>({rows:[],opening:[0,0],checks:{},closed:[],events:[]})
 export const report=ledger
@@ -11,7 +12,7 @@ function check(ok:unknown,msg:string):asserts ok{if(!ok)throw Error(msg)}
 const money=(n:number)=>Number.isSafeInteger(n)&&n>=0&&n<=999999999
 const valid=(m:string)=>typeof m==='string'&&/^20\d\d-(0[1-9]|1[012])$/.test(m)
 const clean=(s:unknown,n:number)=>typeof s==='string'&&s.trim().length<=n?s.trim():''
-export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],special?:Bank[],confirmed?:boolean,op:string,m:string,entry:Entry,id:string,reason:string,cash:number,bank:number},id:string,actor:string){
+export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],special?:Bank[],confirmed?:boolean,classification?:string,op:string,m:string,entry:Entry,id:string,reason:string,cash:number,bank:number},id:string,actor:string){
  check(actor,"請重新登入")
  const admin=role==='管理員',pay=admin||role==='出納',audit=admin||role==='會計'
  const {op,m}=x,find=b.rows.find(r=>r.id===x.id)
@@ -50,9 +51,13 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  check(e&&typeof e.date==='string'&&e.date.startsWith(m+'-')&&/^20\d\d-\d\d-\d\d$/.test(e.date)&&new Date(e.date+'T00:00Z').toISOString().slice(0,10)===e.date,'請確認日期和所選月份。')
  check((types.includes(e.type)||extra.includes(e.type)||isSplit(e.type))&&wallets.includes(e.via)&&money(e.amount)&&e.amount>0&&clean(e.note,80),'請輸入摘要及正整數金額。')
  if(e.type==='零用金撥補')e.via='銀行'
- const row={...details(b,e,actor,find),items:isSplit(e.type)?e.items:undefined,id:find?.id||id,date:e.date,via:e.via,type:e.type,category:e.type==='轉帳'?'內部轉帳':clean(e.category,20)||'一般',note:clean(e.note,80),amount:e.amount,status:'待覆核',reason:''}
+ const list=options(e.type)
+ const account=list.length?e.category:undefined
+ if(list.length)check(account===unknown||list.includes(account!), '請依單據選科目，或交會計確認。')
+ const serial=find?.serial||'NK-'+e.date.replace(/-/g,'')+'-'+(find?.id||id).replace(/-/g,'').slice(0,12).toUpperCase()
+ const row={serial,account,...details(b,e,actor,find),items:isSplit(e.type)?e.items:undefined,id:find?.id||id,date:e.date,via:e.via,type:e.type,category:e.type==='轉帳'?'內部轉帳':account||clean(e.category,20)||e.type,note:clean(e.note,80),amount:e.amount,status:'待覆核',reason:''}
  if(find)Object.assign(find,row);else b.rows.push(row)
- action=(find?'修改並重送':'新增')+row.type+' '+row.amount+' '+row.note
+ action=(find?'修改並重送':'新增')+serial+' '+display(row.category)+' '+row.type+' '+row.amount+' '+row.note
  }else if(op==='reconcile'||op==='close'){
  const r=report(b,m)
  check(!b.issues?.some(v=>v.m<=m&&!v.resolution),'尚有未結差異，請完成追查。')
@@ -86,7 +91,24 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  if(['approve','reject'].includes(op))check(find.maker&&find.maker!==actor&&!find.makers?.includes(actor),'不可覆核本人登錄的單據。舊單無經辦資料時須由出納重新送審。')
  if(['remove','void'].includes(op))check(!b.rows.some(z=>z.source===find.id),'請先處理全部關聯交易。')
  if(op==='remove'&&pay&&['待覆核','退回'].includes(find.status)){b.rows.splice(b.rows.indexOf(find),1);action='刪除'}
- else if(op==='approve'&&audit&&find.status==='待覆核'){find.reviewer=actor;find.status=find.type==='請款'?'待付款':'已入帳';action='核准'}
+ else if(op==='approve'&&audit&&find.status==='待覆核'){
+ const choices=options(find.type)
+ action='核准 '+(find.serial||find.id)
+ if(choices.length){
+ const code=x.classification||find.account
+ check(code&&choices.includes(code),'請選定正確科目再核准，若無合適科目請退回查明。')
+ if(code!==find.category){
+ const why=clean(x.reason,80)
+ check(why,'請填寫調整科目的原因。')
+ const trail=display(find.category)+' → '+display(code)+' ／ '+why
+ find.corrections=[...(find.corrections||[]),new Date().toISOString()+' '+role+' '+trail]
+ action+=' 科目調整 '+trail
+ }
+ if(find.note===summary(find.type,find.category,find.date,find.via))find.note=summary(find.type,code,find.date,find.via)
+ find.category=code;find.account=code
+ }
+ find.reviewer=actor;find.status=find.type==='請款'?'待付款':'已入帳'
+ }
  else if(op==='reject'&&audit&&find.status==='待覆核'&&clean(x.reason,80)){find.status='退回';find.reason=clean(x.reason,80);action='退回 '+find.reason}
  else if(op==='pay'&&pay&&find.status==='待付款'){check(find.reviewer!==actor,'付款須由覆核人以外的同工辦理。');find.status='已入帳';action='付款'}
  else if(op==='void'&&admin&&['已入帳','待付款'].includes(find.status)){find.status='退回';find.reason='財務主管撤銷，請更正或刪除';action='撤銷'}

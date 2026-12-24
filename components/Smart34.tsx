@@ -33,7 +33,7 @@ export function Approval({e,send,busy}:{e:Entry,send:(v:object)=>void,busy:boole
  const [code,pick]=useState(items.includes(e.category)?e.category:''),[why,type]=useState('')
  const fix=items.length>0&&code!==e.category
  return <div>{items.length>0&&<><label>會計確認科目（必選）<select aria-label="會計確認科目" value={code} onChange={v=>pick(v.target.value)}><option value="">請依單據選定，或退回補件</option>{items.map(k=><option value={k} key={k}>{display(k)}</option>)}</select></label>
- {fix&&code&&<label>確認依據（必填，會保留變更紀錄）<input aria-label="確認依據" value={why} maxLength={80} onChange={v=>type(v.target.value)} placeholder="例如發票載明購買文具"/></label>}
+ {fix&&code&&<label>確認依據（必填，會保留變更紀錄）<small>寫一句你憑什麼定這個科目，例如「依原始憑證品項為文具用品」。</small><input aria-label="確認依據" value={why} maxLength={80} onChange={v=>type(v.target.value)} placeholder="例如依發票品項，屬文具用品"/></label>}
  {(!code||fix&&!why.trim())&&<p>核准前請選定科目，變更時補上依據。單據不足請退回。</p>}</>}
  <button disabled={busy||!!items.length&&(!code||fix&&!why.trim())} className={s.active} onClick={()=>send({id:e.id,classification:code,reason:why.trim()})}>核准</button></div>
 }
@@ -42,7 +42,7 @@ export function Submission({e,lab,attached,send,disabled,clear,expected,rows}:{e
  const [preview,show]=useState(false)
  const [tried,check]=useState(false)
  const [signature,remember]=useState('')
- const value={...e,note:e.note.trim()||summary(e.type,e.category,e.date,e.via)}
+ const value={...e,note:e.note.trim()||summary(e.type,e.category,e.date,e.via,e.dest)}
  const sign=JSON.stringify(e)+attached
  const opts=options(e.type),errors:string[]=[],sample=expected?.op==='save'?expected.fields.entry:null
  if(!e.date||sample&&e.date!==sample.date)errors.push('入帳日期請照單據日期填寫。')
@@ -54,7 +54,7 @@ export function Submission({e,lab,attached,send,disabled,clear,expected,rows}:{e
  if(sample&&e.ref?.trim().toUpperCase()!==expected?.id)errors.push('請把單據上的單號填入原始憑證編號。')
  if(sample&&e.id&&!attached)errors.push('先按「附上模擬發票」。')
  if(e.ref?.trim()&&rows.some(z=>z.id!==e.id&&z.ref===e.ref?.trim().toUpperCase()))errors.push('憑證編號已使用。請查原單，避免重複登記。')
- if(e.category===unknown&&!sample&&(!e.note.trim()||e.note===summary(e.type,e.category,e.date,e.via)))errors.push('請在摘要寫明用途，方便會計判斷。')
+ if(e.category===unknown&&!sample&&(!e.note.trim()||e.note===summary(e.type,e.category,e.date,e.via,e.dest)))errors.push('請在摘要寫明用途，方便會計判斷。')
  const n=e.amount.toLocaleString()+' 元'
  const effect:Record<string,string>={奉獻:e.via+'增加 '+n,收入:e.via+'增加 '+n,支出:e.via+'減少 '+n,請款:'目前不扣款。核准且實際付款後，出納再確認付款。',轉帳:e.via+'減少 '+n+'，'+(e.via==='現金'?'銀行':'現金')+'增加相同金額，收入不變。',同工代墊:'教會尚未付錢，記下待歸還金額。',歸還代墊:'歸還同工代墊款，待還金額減少。',預支核銷:'用憑證結清預支，不再付一次錢。',退回預支:'收回預支付款，待結金額減少。',零用金撥補:'銀行減少 '+n+'，零用金增加相同金額。',預支款:'先付款，日後須補單據或退回餘款。',小組預支:'先交小組使用，日後須辦理核銷。',慈惠借款:'款項借出，後續須追蹤收回。',收回借款:'收回借款，不重複記收入。'}
  return <section>{(tried||e.amount>0||e.ref)&&errors.length>0&&<div role="alert" className={s.notice}>{errors.map(v=><p key={v}>{v}</p>)}</div>}

@@ -10,7 +10,7 @@ export function options(type:string){
  return prefix?Object.keys(subjects).filter(code=>prefix.test(code)):[]
 }
 export function display(k:string){return Object.hasOwn(subjects,k)?subjects[k]+'（'+k+'）':k}
-export function summary(t:string,c:string,date:string,via:string){
- const what=t==='轉帳'?(via==='現金'?'現金存入一般銀行':'一般銀行提領現金'):Object.hasOwn(subjects,c)?subjects[c]:t
+export function summary(t:string,c:string,date:string,via:string,dest?:string){
+ const what=t==='轉帳'?via+'轉入'+(dest||(via==='現金'?'銀行':'現金')):Object.hasOwn(subjects,c)?subjects[c]:t
  return (date?Number(date.slice(5,7))+'月'+Number(date.slice(8,10))+'日 ':'')+what+(t==='請款'&&what!==t?'請款':'')
 }

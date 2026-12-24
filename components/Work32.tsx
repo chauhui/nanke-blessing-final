@@ -21,6 +21,7 @@ export function Info32({book,e,change}:{book:Book,e:Entry,change:(v:Partial<Entr
  {starts.includes(e.type)&&<div className={s.grid}><label>同工、小組或案件代號（必填，請用代號）<input value={e.party||''} onChange={v=>change({party:v.target.value})}/></label><label>預定結清日（選填）<input type="date" value={e.due||''} onChange={v=>change({due:v.target.value})}/></label></div>}
  {(ends[e.type]||e.type==='調整傳票')&&<label>關聯原單（必選，請選當初那一筆）<select value={e.source||''} onChange={v=>change({source:v.target.value})}><option value="">選取已入帳原單</option>
  {book.rows.filter(z=>z.status==='已入帳'&&(e.type==='調整傳票'||ends[e.type]?.includes(z.type))).map(z=><option key={z.id} value={z.id}>{z.date} {z.party} {z.note} {e.type!=='調整傳票'?'可結 '+remaining(book,z,e.id):''}</option>)}</select></label>}
+ {e.type==='奉獻'&&<label>清點人（兩位）<input aria-label="清點人" placeholder="例如王小明、李小華" maxLength={40} value={e.counters||''} onChange={v=>change({counters:v.target.value})}/><span>主日奉獻由兩位同工清點簽名，填兩位姓名。</span></label>}
  <div className={s.grid}><label>原始憑證編號<input aria-label="原始憑證編號" placeholder="看原單右上角，沒有可留白" maxLength={64} value={e.ref||''} onChange={v=>change({ref:v.target.value})}/><span>照原單抄寫，不用自編；無單號可留白。</span></label>
  {(['occurred','paid','settled'] as const).map((k,i)=>[['支出','請款','同工代墊','預支核銷'],['支出','歸還代墊','預支款','小組預支','慈惠借款'],['預支核銷']][i].includes(e.type)&&<label key={k}>{['費用發生日','實付日','核銷日'][i]}（選填，預設入帳日）<input type="date" value={e[k]||''} onChange={v=>change({[k]:v.target.value})}/></label>)}</div>
  <details><summary>附上收據或發票（選填）</summary><p>送出後本帳同工可檢視，快照也會保留。</p>

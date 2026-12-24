@@ -91,7 +91,7 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  check(find,'找不到這筆交易。')
  if(['approve','reject'].includes(op))check(find.maker&&find.maker!==actor&&!find.makers?.includes(actor),'不可覆核本人登錄的單據。舊單無經辦資料時須由出納重新送審。')
  if(['remove','void'].includes(op))check(!b.rows.some(z=>z.source===find.id),'請先處理全部關聯交易。')
- if(op==='remove'&&pay&&['待覆核','退回'].includes(find.status)){b.rows.splice(b.rows.indexOf(find),1);action='刪除'}
+ if(op==='remove'&&pay&&['待覆核','退回'].includes(find.status)){check(clean(x.reason,80),'刪除須填原因。');b.rows.splice(b.rows.indexOf(find),1);action='刪除 '+clean(x.reason,80)}
  else if(op==='approve'&&audit&&find.status==='待覆核'){
  const choices=options(find.type)
  action='核准 '+(find.serial||find.id)
@@ -112,7 +112,7 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  }
  else if(op==='reject'&&audit&&find.status==='待覆核'&&clean(x.reason,80)){find.status='退回';find.reason=clean(x.reason,80);action='退回 '+find.reason}
  else if(op==='pay'&&pay&&find.status==='待付款'){check(find.reviewer!==actor,'付款須由覆核人以外的同工辦理。');find.status='已入帳';action='付款'}
- else if(op==='void'&&admin&&['已入帳','待付款'].includes(find.status)){find.status='退回';find.reason='財務主管撤銷，請更正或刪除';action='撤銷'}
+ else if(op==='void'&&admin&&['已入帳','待付款'].includes(find.status)){check(clean(x.reason,80),'撤銷須填原因。');find.status='退回';find.reason='財務主管撤銷：'+clean(x.reason,80)+'，請更正或刪除';action='撤銷 '+clean(x.reason,80)}
  else throw Error('請確認職務、處理狀態或退回原因。')
  action+=' '+find.note+' '+find.amount
  }

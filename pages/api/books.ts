@@ -60,12 +60,19 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  if(!role&&x.op==='read')return await done({owner,role})
  allow(roles.includes(role))
  const actor=createHash('sha256').update(area+':'+uid).digest('hex')
+ if(x.op==='archive'){
+ allow(!demo&&history&&Number.isInteger(x.id)&&x.id>=0&&x.id<=18&&Number.isInteger(x.part)&&x.part>=0)
+ const chunk=await one('select payload,pieces from nk_books3.archive33 where doc=$1 and part=$2',[x.id,x.part])
+ allow(chunk)
+ if(!x.part)await audit('歷史帳查閱 #'+x.id)
+ return await done({pieces:chunk.pieces,data:chunk.payload.toString('base64')})
+ }
  if(x.op==='study'){
  const {track,pos,next}=x
  allow(x.role===role&&Number.isInteger(track)&&track>=0&&track<=2)
- const args=[track===0?actor+'-guided':actor,role,track]
+ const args=[track===0?actor+(x.sim?'-lab33':'-guided'):actor,role,track]
  if(next!==undefined){
- allow(Number.isInteger(pos)&&pos>=0&&pos<=[6,18,12][track]&&(next===0||next===pos+1&&next<=[6,18,12][track]))
+ allow(Number.isInteger(pos)&&pos>=0&&pos<=[x.sim?18:6,18,12][track]&&(next===0||next===pos+1&&next<=[x.sim?18:6,18,12][track]))
  await query('insert into nk_books3.learning(actor,duty,track) values($1,$2,$3) on conflict do nothing',args)
  const changed=await one('update nk_books3.learning set pos=$4 where actor=$1 and duty=$2 and track=$3 and pos=$5 returning pos',[...args,next,pos])
  allow(changed,'另一裝置已更新進度，請重新開啟課程。')
@@ -115,7 +122,8 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  await audit(action)
  }
  const copies=role==='管理員'?(await query('select id,at,rev,kind,checked_at,object_path is not null as remote from nk_books3.copies where area=$1 order by id desc limit 60',[area])).rows:[]
- return await done({actor,owner,duties,role,history,rev:b.rev,book:b.doc,copies})
+ const course=reading&&x.rev===-1?(await one('select pos from nk_books3.learning where actor=$1 and duty=$2 and track=0',[actor+'-lab33',role]))?.pos||0:undefined
+ return await done({course,actor,owner,duties,role,history,rev:b.rev,book:b.doc,copies})
  }catch(e){
  await db.query('rollback')
  const blocked=e instanceof Error&&e.message==='blocked'

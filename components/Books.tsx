@@ -27,7 +27,7 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  const first=useRef(true)
  const [attached,attach]=useState(false)
  const [m,month]=useState(()=>lab?'2026-06':new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,7))
- const [d,set]=useState<State|undefined>(()=>seed&&lab?{book:seed.book,role:lab.role,actor:lab.role,owner:false,duties:[lab.role],history:false,rev:lab.pos,copies:seed.t.op==='verify'?[{id:'1',kind:'模擬備份',rev:lab.pos,at:new Date().toISOString()}]:[]}:undefined),[tab,page]=useState(seed&&seed.phase<2?seed.t.tab:home),[msg,say]=useState(''),[e,form]=useState(defaults(m)),[q,search]=useState(''),[cash,c]=useState(''),[bank,b]=useState(''),[ledger,account]=useState(''),[busy,wait]=useState(false)
+ const [d,set]=useState<State|undefined>(()=>seed&&lab?{book:seed.book,role:lab.role,actor:lab.role,owner:false,duties:[lab.role],history:false,rev:lab.pos,copies:seed.t.op==='verify'?[{id:'1',kind:'模擬備份',rev:lab.pos,at:new Date().toISOString()}]:[]}:undefined),[tab,page]=useState(seed&&seed.phase<2?seed.t.tab:home),[msg,say]=useState(''),[e,form]=useState(defaults(m)),[q,search]=useState(''),[reason,setReason]=useState<{kind:string,id?:string,text:string}|null>(null),[cash,c]=useState(''),[bank,b]=useState(''),[ledger,account]=useState(''),[busy,wait]=useState(false)
  const [base,initial]=useState<Line[]>([])
  const lock=useRef(false),poll=useRef<symbol|null>(null),prev=useRef<{tab:string,m:string,q:string,y:number}[]>([])
  const [other,compare]=useState<Book>(),[more,expand]=useState(false)

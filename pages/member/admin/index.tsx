@@ -266,7 +266,7 @@ export default function MemberAdminPage() {
       <main className="px-4 pb-20 pt-24 md:px-10 md:pt-32">
         <div className="mx-auto max-w-5xl">
           <p className="text-xs font-bold uppercase tracking-[.3em] text-[#a65f36]">Admin</p>
-          <h1 className="mt-2 font-serif text-3xl md:text-4xl">網站管理</h1>
+          <h1 className="mt-2 font-serif text-3xl md:text-4xl">網站管理</h1><a className="mt-4 inline-block rounded-xl bg-white px-5 py-3 text-[#284137]" href="/member/books/#staff">財務職務管理 · 指派出納、會計、管理員 →</a>
           <p className="mt-2 text-sm text-[#7b8179]">
             會員、名單、奉獻與小組回報資料存於 Neon，僅長老與管理員可存取。
           </p>

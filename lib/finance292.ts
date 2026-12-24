@@ -66,8 +66,17 @@ export async function daily(req:NextApiRequest,res:NextApiResponse){
  await db.query('begin')
  const {pack,id}=await snapshot(db,'每日')
  await db.query('commit')
+ const copies=await db.query("insert into nk_books3.copies(area,rev,doc,kind) select area,rev,doc,'每日' from nk_books3.books returning id,area,rev,doc")
  await offsite(pack,id)
  await restore(db,id)
+ for(const row of copies.rows){
+ const content=JSON.stringify(row)
+ const encrypted=seal(content,'books-v3')
+ const obj=await put('books3/'+row.area+'/'+row.id+'-'+randomBytes(8).toString('hex')+'.enc',encrypted,{access:'private',contentType:'application/octet-stream'})
+ const data=await get(obj.pathname,{access:'private'})
+ ok(data&&data.statusCode===200&&unseal(await new Response(data.stream).text(),'books-v3')===content,'試用帳備份比對失敗')
+ await db.query("update nk_books3.copies set kind='每日 · 兩處已比對' where id=$1",[row.id])
+ }
  await db.query("delete from nk_lab292.copies where kind='操作' and at<now()-interval '30 days'")
  return res.json({ok:true})
  }catch{await db.query('rollback');return res.status(503).json({ok:false})}finally{db.release()}

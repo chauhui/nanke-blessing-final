@@ -80,13 +80,13 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {tab===reports&&<><article><h2>本月報表</h2>{stats}{button('列印報表',()=>window.print())}<p>試用報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
  <article><h2>奉獻明細</h2><Table cols={['奉獻日期','分類','摘要','帳戶','金額']} rows={rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,z.category,z.note,z.via,z.amount])}/></article>
  <Reports r={r}/></>}
- {tab===monthEnd&&<article><h2>月底核對</h2><p>先逐筆比對下方銀行交易的日期、摘要及金額，再輸入月底的銀行結存與現金盤點。系統檢查餘額，逐筆核對由會計負責。</p>{stats}<p>① 收付未完成 {pending.length} 筆　② {checked?'已核對':'請依模擬盤點表和銀行對帳單輸入金額'}　③ {locked?'已鎖定':'管理員鎖帳'}</p>
+ {tab===monthEnd&&<article><h2>月底核對</h2><p>先逐筆比對下方一般銀行與建堂專戶的日期、摘要及金額，再輸入月底的銀行結存與現金盤點。系統檢查餘額，逐筆核對由會計負責。</p>{stats}<p>① 收付未完成 {pending.length} 筆　② {checked?'已核對':'請依模擬盤點表和銀行對帳單輸入金額'}　③ {locked?'已鎖定':'財務主管鎖帳'}</p>
  <Table cols={['銀行交易日期','科目','摘要','存入','支出']} rows={r.details.filter(t=>['1110','1111'].includes(t.account)).map(t=>[t.date,t.account,t.note,Math.max(t.amount,0),Math.max(-t.amount,0)])}/>
  {r.warnings.map((v,i)=><p className={s.notice} key={i}>{v}</p>)}
  {book.proof?.[m]&&<details><summary>已核對紀錄</summary>{book.proof[m].map((v,i)=><p key={i}>{v}</p>)}</details>}
- {audit&&!locked&&<>{amounts}<p>現金差額 {cash===''?'—':fmt(Number(cash)-r.cash)}　銀行差額 {bank===''?'—':fmt(Number(bank)-r.bank)}</p><BankReview key={m+'-'+d?.rev} r={r} busy={busy} m={m} submit={v=>run('reconcile',{...values,...v})}/>　{admin&&checked&&button('鎖定本月',()=>{if(confirm('鎖定 '+m+' 及以前月份，不能再修改。確定？'))void run('close')},true)}</>}</article>}
+ {audit&&!locked&&<>{amounts}<p>「銀行（元）」請填一般銀行，不要加上建堂專戶。現金差額 {cash===''?'—':fmt(Number(cash)-r.cash)}　銀行差額 {bank===''?'—':fmt(Number(bank)-r.bank)}</p><BankReview key={m+'-'+d?.rev} r={r} busy={busy} m={m} submit={v=>run('reconcile',{...values,...v})}/>　{admin&&checked&&button('鎖定本月',()=>{if(confirm('鎖定 '+m+' 及以前月份，不能再修改。確定？'))void run('close')},true)}</>}</article>}
  {tab===past&&(d?.history&&!demo?<History/>:<article>真實歷史資料未開放。須使用另獲歷史查詢授權的會員帳號及本機加密副本或舊檔。</article>)}
- {tab===backup&&<article><h2>異動紀錄</h2>{admin&&<><p>每次變更前保存快照。還原會取代目前試用帳，並保留還原前副本。不能跨越鎖帳狀態。</p>{button('立即備份',()=>run('snapshot'))}
+ {tab===backup&&<article><h2>異動紀錄</h2>{admin&&<><p>每次變更前保存快照。「每日 · 兩處已比對」表示當次每日副本已回讀比對。還原會取代目前試用帳，並保留還原前副本。不能跨越鎖帳狀態。</p>{button('立即備份',()=>run('snapshot'))}
  <details><summary>查看試用帳快照</summary>{d?.copies.map(t=><p key={t.id}>{t.kind}　{new Date(t.at).toLocaleString('zh-TW')}　版本 {t.rev}　{button('還原 #'+t.id,()=>{if(confirm('還原到版本 '+t.rev+'？'))void run('restore',{copy:t.id})})}</p>)}</details></>}
  {book.events.map((v,i)=><p key={i}>{v}</p>)}</article>}
  {tab===learn&&<article><h2>第一次使用</h2><p>財務主管可自己操作全部流程。請以虛構金額練習。</p><p>出納　選日常作帳 → 奉獻 → 現金 3,600 元 → 摘要填「清點 A01」→ 送出覆核。</p>

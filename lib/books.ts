@@ -19,7 +19,7 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  check(!b.since||m>=b.since,'不能早於期初月份。')
  let action=''
  if(op==='opening'){
- check(admin&&!b.rows.length&&!last&&money(x.cash)&&money(x.bank),'限管理員在第一筆登錄前設定。')
+ check(admin&&!b.rows.length&&!last&&money(x.cash)&&money(x.bank),'限財務主管在第一筆登錄前設定。')
  if(x.initial){check(validLines(x.initial),'期初借貸須平衡');b.initial=x.initial;b.since=m;const r=report(b,m);b.opening=[r.cash,r.bank]}else{delete b.initial;delete b.since;b.opening=[x.cash,x.bank]};b.checks={};action='設定期初 '+b.opening.join('／')
  }else if(op==='save'){
  const e={...x.entry}
@@ -53,7 +53,7 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  }else{
  check(!r.warnings.length,r.warnings[0]||'零用金異常')
  check(b.proof?.[m],'請重新逐筆核對銀行明細。')
- check(admin&&b.checks[m]?.cash===r.cash&&b.checks[m]?.bank===r.bank,'請先完成對帳，再由管理員鎖帳。')
+ check(admin&&b.checks[m]?.cash===r.cash&&b.checks[m]?.bank===r.bank,'請先完成對帳，再由財務主管鎖帳。')
  check(!b.rows.some(e=>e.date.slice(0,7)<m&&e.date.slice(0,7)>last),'請先結清較早有交易的月份。')
  b.closed.push(m);action='鎖帳'
  }
@@ -63,11 +63,11 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  else if(op==='approve'&&audit&&find.status==='待覆核'){find.status=find.type==='請款'?'待付款':'已入帳';action='核准'}
  else if(op==='reject'&&audit&&find.status==='待覆核'&&clean(x.reason,80)){find.status='退回';find.reason=clean(x.reason,80);action='退回 '+find.reason}
  else if(op==='pay'&&pay&&find.status==='待付款'){find.status='已入帳';action='付款'}
- else if(op==='void'&&admin&&['已入帳','待付款'].includes(find.status)){find.status='退回';find.reason='管理員撤銷，請更正或刪除';action='撤銷'}
+ else if(op==='void'&&admin&&['已入帳','待付款'].includes(find.status)){find.status='退回';find.reason='財務主管撤銷，請更正或刪除';action='撤銷'}
  else throw Error('請確認職務、處理狀態或退回原因。')
  action+=' '+find.note+' '+find.amount
  }
  if(!['close','reconcile'].includes(op))for(const k of Object.keys(b.checks))if(k>=m){delete b.checks[k];if(b.proof)delete b.proof[k]}
- b.events.unshift(new Date().toISOString()+' '+role+' '+m+' '+action)
+ b.events.unshift(new Date().toISOString()+' '+(role==='管理員'?'財務主管':role)+' '+m+' '+action)
  return action
 }

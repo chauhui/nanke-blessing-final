@@ -1,6 +1,6 @@
 // pages/api/member/admin.ts
 // 網站內管理 API（敏感資料遷移 Neon 後的管理介面）
-// 權限：僅限 elder 角色或 users.is_admin = true，其餘 403。
+// 權限：僅限 users.is_admin = true，其餘 403。
 // GET  -> { users, members, donations, groupReports, groupReportsTotal, groups, stats }
 //   ?reportsLimit=N 小組回報筆數上限（預設 1000，範圍 1–1000）
 // POST -> { action, ... } actions:
@@ -67,7 +67,7 @@ async function requireAdmin(req: NextApiRequest, res: NextApiResponse) {
     `SELECT is_admin FROM users WHERE id = $1`,
     [userId]
   )
-  if (auth.access?.role !== 'elder' && me?.is_admin !== true) {
+  if (me?.is_admin !== true) {
     return { ok: false as const, status: 403 as const, userId }
   }
   return { ok: true as const, status: 200 as const, userId }
@@ -249,7 +249,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
         const rows = await query(
           `UPDATE users SET is_approved = $2, auth_version = auth_version + 1, updated_at = now()
-           WHERE id = $1 RETURNING id`,
+           WHERE id = $1 AND (NOT is_admin OR $2) RETURNING id`,
           [id, body.approved]
         )
         if (rows.length === 0) return res.status(404).json({ message: '找不到使用者' })
@@ -259,7 +259,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!id) return res.status(400).json({ message: '缺少使用者 id' })
         if (body.confirm !== true) return res.status(400).json({ message: '刪除需 confirm: true' })
         if (id === admin.userId) return res.status(400).json({ message: '不可刪除自己' })
-        const rows = await query(`DELETE FROM users WHERE id = $1 RETURNING id`, [id])
+        const rows = await query(`DELETE FROM users WHERE id = $1 AND NOT is_admin RETURNING id`, [id])
         if (rows.length === 0) return res.status(404).json({ message: '找不到使用者' })
         return res.status(200).json({ ok: true })
       }

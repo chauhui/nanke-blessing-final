@@ -37,6 +37,7 @@ export default function Finance(){
  }catch{say('網路中斷或服務無法使用。請更新檢查紀錄，不要重複送出。');if(op==='send')changed(true)}
  finally{lock.current=false;wait(false)}
  }
+ useEffect(()=>{function back(e:Event){if(mode!=='共同作帳'){e.preventDefault();tab('共同作帳');clear()}}window.addEventListener('books-back',back);return ()=>window.removeEventListener('books-back',back)},[mode])
  const ping=useRef(()=>{});ping.current=()=>{if(d?.stage==='room'&&!document.hidden)void ask('ping')}
  useEffect(()=>{alive.current=true;void ask();const t=setInterval(()=>ping.current(),5000);return()=>{alive.current=false;clearInterval(t)}},[])
  const b=(text:string,fn:()=>void,main=false)=><button disabled={busy} className={main?s.primary:''} onClick={fn}>{text}</button>

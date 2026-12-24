@@ -55,7 +55,8 @@ export default function NavBar() {
   const videoLinks = [{ name: '教會簡介', href: '/video/church-intro' }, { name: '幸福小組花絮', href: '/video/happy-group' }]
   
   // ✅ 更新這裡：加入主日信息
-  const finance=useRoles(status==='authenticated')
+  const [siteAdmin,site]=useState(false)
+  const finance=useRoles(status==='authenticated',site)
   const canLead = ['groupLeader', 'elder'].includes((session?.user as any)?.role)
   const memberLinks: MemberNavLink[] = status === 'authenticated' ? [
     ...finance.map(role=>({name:label(role)+'面板',href:'/member/books/?duty='+encodeURIComponent(role),current:pathname==='/member/books',icon:<ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" />})),
@@ -63,7 +64,7 @@ export default function NavBar() {
     { name: '資源中心', href: '/member/resources', current: pathname === '/member/resources', icon: <ResourceIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '主日信息', href: '/member/sunday-service', current: pathname === '/member/sunday-service', icon: <VideoIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
     { name: '小組長回報系統', href: '/member/group-report', disabled: !canLead, current: pathname === '/member/group-report', icon: <GroupReportIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },
-    ...(((session?.user as any)?.role === 'elder' || (session?.user as any)?.isAdmin) ? [{ name: '網站管理', href: '/member/admin', current: pathname === '/member/admin', icon: <UserIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> }] : []),
+    ...(siteAdmin ? [{ name: '網站管理', href: '/member/admin', current: pathname === '/member/admin', icon: <UserIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> }] : []),
     { name: '登出', href: '#', onClick: async (e: React.MouseEvent) => { e.preventDefault(); await signOut({ callbackUrl: '/' }) }, className: 'text-red-600 hover:bg-red-50', icon: <LogoutIcon className="w-4 h-4 mr-2 inline" /> }
   ] : [
     { name: '會員登入', href: '/auth/login?callbackUrl=/member', icon: <UserIcon className="w-4 h-4 mr-2 inline text-[#B45309]" /> },

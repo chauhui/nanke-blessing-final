@@ -1,4 +1,3 @@
-import {RoleChecks,type Grant} from './FinanceRoles'
 import {useState} from 'react'
 import {roles} from '@/lib/books'
 import s from '@/styles/Books.module.css'
@@ -12,19 +11,6 @@ export function Table({cols,rows}:{cols:string[],rows:(string|number)[][]}){
  const url=URL.createObjectURL(new Blob(['\ufeff'+[cols,...rows].map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
  const a=document.createElement('a');a.href=url;a.download='試用帳-'+cols[0]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
  return <><div className={s.scroll}><table><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{typeof v==='number'?v.toLocaleString('zh-TW'):v}</td>)}</tr>)}</tbody></table></div><p>{rows.length} 筆　<button onClick={csv}>下載 CSV</button></p></>
-}
-type User=Grant & {name:string,email:string,id:string,duty:string,history:boolean}
-export function Staff({back}:{back:()=>void}){
- const [users,set]=useState<User[]>([]),[me,self]=useState(''),[q,search]=useState(''),[msg,say]=useState(''),[busy,lock]=useState(false)
- async function run(x:object){
- lock(true)
- try{const a=await call(false,x);if(a.error){set([]);say(a.error);return}
- set(a.users);self(a.uid);say('target' in x?'已更新財務職務。請返回工作台。':'請核對姓名和信箱，再指定職務。')}
- catch{say('無法連線，請重新查詢。')}finally{lock(false)}
- }
- return <article><h2>財務職務管理</h2><p>僅影響試用帳。財務主管可以獨立作帳、覆核、還原及鎖帳，無法因此取得網站管理權。</p>
- <div className={s.row}><button onClick={back}>返回工作台</button><button disabled={busy} onClick={()=>run({op:'staff'})}>查詢已核准會員</button><input placeholder="姓名或信箱" value={q} onChange={e=>search(e.target.value)}/></div><p role="status">{msg}</p>
- {users.filter(u=>(u.name+u.email).toLowerCase().includes(q.toLowerCase())).slice(0,50).map(u=><section key={u.id+JSON.stringify(u.duties)+u.history}><hr/><p>{u.id===me?'我的帳號 · ':''}{u.name}　{u.email}</p><RoleChecks user={u} name={u.name+' '+u.email} done={v=>{set(users.map(z=>z.id===v.id?{...z,...v}:z));say('已更新財務職務。請返回工作台。')}}/></section>)}</article>
 }
 type Voucher={date:string,id:string,note?:string,lines:[string,number][]}
 export function History(){

@@ -1,3 +1,4 @@
+import {pairs} from './work32'
 import type {Book,Entry} from './books'
 export type Line=[string,number]
 export type Bank=[string,number,number]
@@ -8,6 +9,7 @@ export const validLines=(v:Line[])=>Array.isArray(v)&&v.length>=2&&v.length<=250
 export const sum=(a:Line[])=>a.reduce((s,[,n])=>s+Math.max(n,0),0)
 export function journalLines(e:Entry):Line[]{
  if(e.items)return e.items
+ const paired=pairs(e);if(paired)return paired
  const w=e.via==='現金'?'1105':'1110',n=e.amount
  if(e.type==='轉帳')return [[w==='1105'?'1110':'1105',n],[w,-n]]
  if(e.type==='收入'||e.type==='奉獻')return [[w,n],[(e.type==='收入'?'其他收入／':'奉獻／')+e.category,-n]]

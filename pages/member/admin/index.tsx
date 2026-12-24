@@ -90,6 +90,7 @@ const fmtDate = (value: string | null) =>
 
 export default function MemberAdminPage() {
   const [tab, setTab] = useState<TabKey>('users')
+  useEffect(()=>{function back(e:Event){if(tab!=='users'){e.preventDefault();setTab('users')}}window.addEventListener('books-back',back);return ()=>window.removeEventListener('books-back',back)},[tab])
   const [data, setData] = useState<AdminData | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -196,7 +197,7 @@ export default function MemberAdminPage() {
           {user.name}
           {user.is_admin && (
             <span className="ml-2 rounded-full bg-[#f1ead9] px-2 py-0.5 text-[11px] font-semibold text-[#8a6a3b]">
-              管理員
+              網站管理員
             </span>
           )}
           {!user.is_approved && (
@@ -209,8 +210,8 @@ export default function MemberAdminPage() {
           {user.email}
           {user.phone ? ` · ${user.phone}` : ''} · 註冊 {fmtDate(user.created_at)}
         </p>
-        {user.is_approved&&grants[user.id]&&<RoleChecks key={user.id} name={user.name+' '+user.email} user={grants[user.id]} done={v=>setGrants(prev=>({...prev,[user.id]:v}))}/>}
-        {!user.is_approved&&<small>核准後可勾選兼任財務職務</small>}
+        {user.is_approved&&grants[user.id]&&<RoleChecks key={user.id} name={user.name+' '+user.email} user={grants[user.id]} done={v=>{setGrants(prev=>({...prev,[user.id]:v}));void load()}}/>}
+        {!user.is_approved&&<small>核准後可勾選財務及網站管理職務</small>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {!user.is_approved ? (
@@ -271,9 +272,9 @@ export default function MemberAdminPage() {
       <main className="px-4 pb-20 pt-24 md:px-10 md:pt-32">
         <div className="mx-auto max-w-5xl">
           <p className="text-xs font-bold uppercase tracking-[.3em] text-[#a65f36]">Admin</p>
-          <h1 className="mt-2 font-serif text-3xl md:text-4xl">網站管理</h1><a className="mt-4 inline-block rounded-xl bg-white px-5 py-3 text-[#284137]" href="/member/books/#staff">財務職務管理 · 指派出納、會計、財務主管 →</a>
+          <h1 className="mt-2 font-serif text-3xl md:text-4xl">網站管理</h1>
           <p className="mt-2 text-sm text-[#7b8179]">
-            會員、名單、奉獻與小組回報資料存於 Neon，僅長老與管理員可存取。
+            會員、名單、奉獻與小組回報資料存於 Neon，僅網站管理員可使用此後台。
           </p>
 
           <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="管理分頁">
@@ -722,7 +723,7 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
   if (!authorization.allowed) {
     return { redirect: { destination: authorization.redirect, permanent: false } }
   }
-  if (authorization.access.role !== 'elder' && !authorization.access.isAdmin) {
+  if (!authorization.access.isAdmin) {
     return { redirect: { destination: '/member/forbidden', permanent: false } }
   }
   return { props: {} }

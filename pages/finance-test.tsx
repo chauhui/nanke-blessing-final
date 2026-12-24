@@ -42,6 +42,7 @@ export default function Finance(){
  finally{lock.current=false;wait(false)}
  }
  const [legacy,toggle]=useState(false)
+ useEffect(()=>{function back(e:Event){if(legacy&&mode!=='共同作帳'){e.preventDefault();tab('共同作帳');clear()}else if(legacy){e.preventDefault();toggle(false)}}window.addEventListener('books-back',back);return ()=>window.removeEventListener('books-back',back)},[mode,legacy])
  const ping=useRef(()=>{});ping.current=()=>{if(legacy&&d?.stage==='room'&&!document.hidden)void ask('ping')}
  useEffect(()=>{alive.current=true;void ask();const t=setInterval(()=>ping.current(),5000);return()=>{alive.current=false;clearInterval(t)}},[])
  const b=(text:string,fn:()=>void,main=false)=><button disabled={busy} className={main?s.primary:''} onClick={fn}>{text}</button>
@@ -52,14 +53,14 @@ export default function Finance(){
  if(stage==='room'&&!legacy)return <><NavBar/><Books demo training={()=>toggle(true)} exit={()=>ask('exit')}/></>
  return <><Head><title>財務練習室｜南科福氣教會</title><meta name="robots" content="noindex,nofollow"/></Head><NavBar/><div className={s.wrap}>
  <section><a href="/member">回會友專區</a><span>／　獨立測試區</span></section>
- <header><small>FINANCE　·　{legacy?"V2.9.2":"V3.1"}</small><h1>{legacy?'財務練習室':'財務管理 · 試用帳'}{stage==='room'?'　／　'+d?.role:''}</h1>全程使用虛擬資料。這裡不會讀寫正式帳，請勿輸入真實帳務或個資。</header>
+ <header><small>FINANCE　·　{legacy?"V2.9.2":"V3.2"}</small><h1>{legacy?'財務練習室':'財務管理 · 試用帳'}{stage==='room'?'　／　'+d?.role:''}</h1>全程使用虛擬資料。這裡不會讀寫正式帳，請勿輸入真實帳務或個資。</header>
  {msg&&<p role="status" className={s.message}>{msg}</p>}
  {!d?<article>{busy?'正在開啟測試帳…':b('重新連線',()=>ask())}</article>:stage!=='room'?<article><h2>測試帳號登入</h2><p>僅供模擬。每個職務各開一個分頁，登入後可使用兩小時。</p>
  <form onSubmit={e=>{e.preventDefault();void ask('login',{name:code,password:answer})}}>
  <label>帳號<input autoComplete="username" required value={code} onChange={e=>fill(e.target.value)}/></label>
  <label>密碼<input type="password" autoComplete="current-password" required value={answer} onChange={e=>val(e.target.value)}/></label>
  <button type="submit" className={s.primary} disabled={busy}>登入測試</button></form></article>:
- <><section>{b("回 V3.1 工作台",()=>toggle(false),true)}{['共同作帳','新手 18 步','全年練習','同工指南',...(d.role==='主管'?['驗收與備份']:[])].map(x=><span key={x}>{b(x,()=>{tab(x);clear();say('')},mode===x)}</span>)}{b('更新',()=>ask())}{b('離開練習室',()=>ask('exit'))}</section>
+ <><section>{b("回 V3.2 工作台",()=>toggle(false),true)}{['共同作帳','新手 18 步','全年練習','同工指南',...(d.role==='主管'?['驗收與備份']:[])].map(x=><span key={x}>{b(x,()=>{tab(x);clear();say('')},mode===x)}</span>)}{b('更新',()=>ask())}{b('離開練習室',()=>ask('exit'))}</section>
  {mode==='共同作帳'?<div className={s.grid}><div><article><small>六月模擬　／　第 {d.round} 輪　·　已完成 {n} / {jobs.length} 步</small><progress max={jobs.length} value={n}/>
  {current?<><h2>{current[0]}　·　{current[1]}</h2><p className={s.step}>{current[2]}</p>
  {n>=6&&b('查看 C04 模擬發票',()=>ask('receipt'))}{receipt&&<p className={s.badge}>{receipt}</p>}

@@ -1,3 +1,4 @@
+import {readBank} from './Work32'
 import {useState} from 'react'
 import {codes,group,ledger,matchBank,title,validLines,sum,type Line,type Bank} from '@/lib/ledger31'
 import {Table} from './BookTools'
@@ -24,6 +25,7 @@ function parse(text:string):Bank[]{
 }
 export function BankReview({r,m,submit,busy}:{r:Result,m:string,submit:(v:object)=>void,busy:boolean}){
  const [text,set]=useState(['','']),[checked,tick]=useState(false)
+ const [local,setLocal]=useState(false)
  const data:Bank[][]=[]
  let ready=true
  return <section><p>請用模擬對帳單。逐行貼入日期、收支及交易後餘額。支出加負號，金額不加千分位。系統按日期與金額一對一勾稽，並驗算每筆餘額。</p>
@@ -33,6 +35,7 @@ export function BankReview({r,m,submit,busy}:{r:Result,m:string,submit:(v:object
  catch(e){ready=false}
  if(!info||info.problems.length)ready=false
  return <details key={k} open={!!r.details.find(t=>t.account===k)}><summary>{title(k)}　期初 {r.opening[k]||0}　期末 {r.bal[k]||0}　{info?'配對 '+info.pairs.length+' 筆，差異 '+info.problems.length+' 項':'格式錯誤'}</summary>
+ <label>讀取銀行 XLS（本機預覽）<input type="file" accept=".xls,.xlsx" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{const rows=await readBank(f,m);set(v=>v.map((z,j)=>i===j?rows:z));tick(false);setLocal(true)}catch{alert('請確認月份和銀行明細格式。')}}}/></label>
  <textarea aria-label={title(k)} style={{width:'100%',border:'1px solid #acb7ad',padding:10}} rows={4} placeholder={m+'-01,3000,3000'} value={text[i]} onChange={e=>{set(text.map((v,j)=>j===i?e.target.value:v));tick(false)}}/>
  {info?.problems.map((v,j)=><p key={j}>{v}</p>)}{info?.duplicates.map((v,j)=><p key={j} className={s.notice}>同日同額 {v}，須另核對交易歸屬。</p>)}{info?.pairs.map((v,j)=><p key={j}>{v}</p>)}</details>})}
  <label style={{display:'flex',alignItems:'center'}}><input type="checkbox" checked={checked} onChange={e=>tick(e.target.checked)}/>已確認現金實點、全部銀行全月範圍及同額交易歸屬</label>

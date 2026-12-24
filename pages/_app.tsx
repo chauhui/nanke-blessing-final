@@ -78,6 +78,11 @@ export default function MyApp({
         }}
       >
         <Component {...pageProps} />
+        {router.pathname!=='/'&&<button type="button" style={{position:'fixed',bottom:'max(14px,env(safe-area-inset-bottom))',left:14,zIndex:95,background:'#203830',color:'white',fontWeight:600,padding:'10px 16px',boxShadow:'0 3px 15px #15291f38',borderRadius:30}} onClick={()=>{
+        if(!window.dispatchEvent(new Event('books-back',{cancelable:true})))return
+        if(history.state?.idx>0||document.referrer.startsWith(location.origin+'/'))router.back()
+        else void router.push(router.pathname.startsWith('/member/')?'/member/':'/')
+        }}>← 返回上一頁</button>}
       </main>
     </SessionProvider>
   )

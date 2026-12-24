@@ -70,13 +70,8 @@ export async function daily(req:NextApiRequest,res:NextApiResponse){
  await offsite(pack,id)
  await restore(db,id)
  for(const row of copies.rows){
- const content=JSON.stringify(row)
- const encrypted=seal(content,'books-v3')
- const obj=await put('books3/'+row.area+'/'+row.id+'-'+randomBytes(8).toString('hex')+'.enc',encrypted,{access:'private',contentType:'application/octet-stream'})
- const data=await get(obj.pathname,{access:'private'})
- ok(data&&data.statusCode===200&&unseal(await new Response(data.stream).text(),'books-v3')===content,'試用帳備份比對失敗')
- await db.query("update nk_books3.copies set kind='每日 · 兩處已比對' where id=$1",[row.id])
- }
+ await mirror32(db,row)
+  }
  await db.query("delete from nk_lab292.copies where kind='操作' and at<now()-interval '30 days'")
  return res.json({ok:true})
  }catch{await db.query('rollback');return res.status(503).json({ok:false})}finally{db.release()}
@@ -193,4 +188,30 @@ export async function practice(req:NextApiRequest,res:NextApiResponse){
  return finish(out)
  }catch(e){if(!commit)await db.query('rollback');return res.status(e instanceof Block?403:503).json({error:e instanceof Block?e.message:'服務暫時無法使用。請先更新確認是否送出。'})}
  finally{db.release()}
+}
+
+type Copy32={id:string,area:string,rev:number,doc:unknown,object_path?:string}
+export async function mirror32(db:PoolClient,row:Copy32){
+ const {id,area,rev,doc}=row
+ const encrypted=seal(JSON.stringify({id,area,rev,doc}),'books-v3')
+ const obj=await put('books3/'+area+'/'+id+'-'+randomBytes(8).toString('hex')+'.enc',encrypted,{access:'private',contentType:'application/octet-stream'})
+ await check32(db,{id,area,rev,doc,object_path:obj.pathname})
+ await db.query("update nk_books3.copies set object_path=$2,kind=kind||' · 兩處已比對' where id=$1",[id,obj.pathname])
+}
+export async function check32(db:PoolClient,row:Copy32){
+ let restored=row.doc
+ if(row.object_path){
+ const data=await get(row.object_path,{access:'private'})
+ ok(data&&data.statusCode===200,'無法讀取異地備份')
+ const copy=JSON.parse(unseal(await new Response(data.stream).text(),'books-v3'))
+ ok(copy.id===row.id&&copy.area===row.area&&copy.rev===row.rev,'副本不符')
+ restored=copy.doc
+ }
+ await db.query('create temporary table if not exists check_books32(doc jsonb) on commit preserve rows')
+ await db.query('truncate pg_temp.check_books32')
+ try{
+ await db.query('insert into pg_temp.check_books32 values($1)',[restored])
+ ok((await db.query('select doc=$1::jsonb as same from pg_temp.check_books32',[row.doc])).rows[0]?.same,'還原內容不符')
+ await db.query('update nk_books3.copies set checked_at=now() where id=$1',[row.id])
+ }finally{await db.query('drop table if exists pg_temp.check_books32')}
 }

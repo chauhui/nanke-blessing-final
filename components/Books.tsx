@@ -63,6 +63,10 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  const amounts=<div className={s.grid}><label>現金（元）<input type="number" min="0" value={cash} onChange={ev=>c(ev.target.value)}/></label><label>銀行（元）<input type="number" min="0" value={bank} onChange={ev=>b(ev.target.value)}/></label></div>
  const stats=<div className={s.grid}>{['現金','一般銀行','建堂專戶','本月收入','本月支出','本月餘絀'].map((k,i)=><div key={k}>{k}<strong>{fmt([r.cash,r.bank,r.special,r.inc,r.out,r.inc-r.out][i])}</strong></div>)}</div>
  const route=locked?reports:!book.rows.length&&pay?daily:pending.length?review:rows.length?monthEnd:pay?daily:review
+ if(tab===learn&&role)return <main className={s.page}>
+ <div style={{maxWidth:760,margin:'0 auto 15px'}}>{button('回工作台',()=>go(home))}</div>
+ <Learning key={role} role={role} demo={demo} go={go} training={training}/>
+ </main>
  return <main className={s.page}>
  <div className={s.row}>{!demo&&<a href="/member/">← 會友專區</a>}{tab!==home&&button('回工作台',()=>go(home))}{exit&&button('離開練習室',exit)}{button('重新整理',()=>run())}</div>
  <header><small>南科福氣教會　／　財務管理 V3.2</small><h1>{demo?'測試帳':'會員試用帳'}　／　{role?label(role)+'面板':'尚未指派'}</h1><p>僅供模擬，請勿輸入個資或真實帳務。正式帳未開放。{demo?'與會友試用帳分開。':''}</p>
@@ -76,7 +80,7 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {tab===home&&<><article><small>今日待辦 · {label(role)}</small><p>{pay?'退回 '+pending.filter(z=>z.status==='退回').length+' 筆，待付款 '+pending.filter(z=>z.status==='待付款').length+' 筆。':''}{audit?'待覆核 '+pending.filter(z=>z.status==='待覆核'&&z.maker!==d?.actor&&!z.makers?.includes(d?.actor||'')).length+' 筆。':''}{admin?'請檢查備份與月結。':''}</p>
  {r.cash<2000&&<p className={s.notice}>零用金低於 2,000 元（試用提醒值），請先盤點再撥補。</p>}<small>下一步</small><h2>{locked?'本月已結帳':pending.length?'本月有 '+pending.length+' 筆待處理':rows.length?'核對現金和銀行餘額':'開始這個月的工作'}</h2>
  <p>{pay?'先選擇月份，再登錄收支。請款核准後，出納須另按確認付款。':'請依原單核對日期、摘要和金額，有疑問就退回並註明原因。'}{admin?' 請以不同帳號分工作帳及覆核。':''}</p>
- {button('前往'+route,()=>go(route),true)}　{button('看'+label(role!)+'教學與指南',()=>go(learn))}</article>
+ {button('前往'+route,()=>go(route),true)}　{button('跟著做一次',()=>go(learn))}</article>
  {admin&&!book.rows.length&&!locked&&<article><h2>首次設定期初餘額</h2><p>第一筆登錄前可設定。若從零開始可略過。</p>{amounts}{button('儲存期初',()=>run('opening',values))}
  <details><summary>進階期初 · 基金、應收付和固定資產</summary>以選定月份為起始，請填全數期初科目。<Split items={base} onChange={initial}/>{button('儲存完整期初',()=>run('opening',{initial:base,bank:0,cash:0}))}</details></article>}
  <article><h2>本月概況</h2>{stats}<p>只計已入帳項目。現金和銀行含以前月份結餘。</p>
@@ -121,6 +125,6 @@ export default function Books({demo=false,training,exit}:{demo?:boolean,training
  {tab===backup&&<article><h2>異動紀錄</h2>{admin&&<><p>每次變更前保存快照。「每日 · 兩處已比對」表示當次每日副本已回讀比對。還原會取代目前試用帳，並保留還原前副本。不能跨越鎖帳狀態。</p>{button('立即備份',()=>run('snapshot'))}　{button('加密異地備份並試還原',()=>run('mirror'))}{other&&<Compare a={other} b={book} m={m}/>}
  <details><summary>查看試用帳快照</summary>{d?.copies.map(t=><p key={t.id}>{t.kind}　{new Date(t.at).toLocaleString('zh-TW')}　版本 {t.rev}　{button('版本比較',()=>run('compare',{copy:t.id}))} {button('驗證還原',()=>run('verify',{copy:t.id}))} {button('還原 #'+t.id,()=>{if(confirm('還原到版本 '+t.rev+'？'))void run('restore',{copy:t.id})})}</p>)}</details></>}
  {book.events.map((v,i)=><p key={i}>{v}</p>)}</article>}
- {tab===learn&&<Learning key={role} role={role!} demo={demo} go={go} training={training}/>}
+
  </>}</main>
 }

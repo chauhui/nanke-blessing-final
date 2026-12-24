@@ -63,9 +63,9 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  if(x.op==='study'){
  const {track,pos,next}=x
  allow(x.role===role&&Number.isInteger(track)&&track>=0&&track<=2)
- const args=[actor,role,track]
+ const args=[track===0?actor+'-guided':actor,role,track]
  if(next!==undefined){
- allow(Number.isInteger(pos)&&pos>=0&&pos<=[1,18,12][track]&&(next===0||next===pos+1&&next<=[1,18,12][track]))
+ allow(Number.isInteger(pos)&&pos>=0&&pos<=[6,18,12][track]&&(next===0||next===pos+1&&next<=[6,18,12][track]))
  await query('insert into nk_books3.learning(actor,duty,track) values($1,$2,$3) on conflict do nothing',args)
  const changed=await one('update nk_books3.learning set pos=$4 where actor=$1 and duty=$2 and track=$3 and pos=$5 returning pos',[...args,next,pos])
  allow(changed,'另一裝置已更新進度，請重新開啟課程。')

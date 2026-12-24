@@ -60,6 +60,17 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  if(!role&&x.op==='read')return await done({owner,role})
  allow(roles.includes(role))
  const actor=createHash('sha256').update(area+':'+uid).digest('hex')
+ if(x.op==='accept35'){
+ allow(x.role===role&&typeof x.m==='string'&&/^20\d\d-(0[1-9]|1[012])$/.test(x.m))
+ const tag='驗收35 '+area+' '+x.m+' '
+ if(x.result){
+ allow(['手機','電腦'].includes(x.device)&&['自行完成','需要協助'].includes(x.result))
+ allow((await one('select rev from nk_books3.books where area=$1 for update',[area]))?.rev===x.rev,'請先重新整理，核對最新版本。')
+ await audit(tag+(role==='管理員'?'財務主管':role)+' '+x.device+' '+x.result+' 版本 '+x.rev)
+ }
+ const result=await query('select action,at from nk_books3.audit where left(action,length($1::text))=$1 order by at desc limit 12',[tag])
+ return await done({checks:result.rows.map(row=>row.action.slice(tag.length)+'　'+new Date(row.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}))})
+ }
  if(x.op==='archive'){
  allow(!demo&&history&&Number.isInteger(x.id)&&x.id>=0&&x.id<=18&&Number.isInteger(x.part)&&x.part>=0)
  const chunk=await one('select payload,pieces from nk_books3.archive33 where doc=$1 and part=$2',[x.id,x.part])

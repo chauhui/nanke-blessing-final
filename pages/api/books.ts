@@ -120,10 +120,16 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  }
  if(!reading){
  allow(!x.role||role===x.role,"職務已變更，請重新整理。")
- allow(typeof x.op==='string'&&['save','remove','void','opening','approve','pay','reject','reconcile','close','snapshot','restore','issue','resolve','askOpen','reopen','mirror'].includes(x.op))
+ allow(typeof x.op==='string'&&['save','remove','void','opening','approve','pay','reject','reconcile','close','snapshot','restore','issue','resolve','askOpen','reopen','mirror','reset'].includes(x.op))
  allow(x.rev===b.rev,'其他同工已更新，請按重新整理再核對。')
  let action=''
- if(['snapshot','restore','mirror'].includes(x.op)){
+ if(x.op==='reset'){
+ allow(owner&&!demo,'限網站管理員重置資料。')
+ allow(x.confirm==='重置資料','請輸入「重置資料」確認。')
+ await query("insert into nk_books3.copies(area,rev,doc,kind) select area,rev,doc,'重置前' from nk_books3.books where area=$1",[area])
+ b.doc=blank();action='管理員重置資料（重置前副本已保存）'
+ b.doc.events.unshift(new Date().toISOString()+' '+action)
+ }else if(['snapshot','restore','mirror'].includes(x.op)){
  allow(role==='管理員'&&!demo,'示範帳號不開放備份還原操作。')
  if(x.op==='restore'){
  const copy=await one('select doc from nk_books3.copies where area=$1 and id=$2',[area,x.copy])

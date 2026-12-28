@@ -1,5 +1,5 @@
-import {Desk,invoice,Acceptance} from './Help35'
-import {Category,Approval,Submission,Slip,Pack} from './Smart34'
+import {Desk} from './Help35'
+import {Category,Approval,Submission,Slip} from './Smart34'
 import {display,summary} from '@/lib/accounts34'
 import {Course,type Lab} from './Course33'
 import Archive33 from './Archive33'
@@ -188,12 +188,6 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  {!role?<article>{!d?'正在確認權限。若未載入請重新整理或重新登入。':d.owner?'請到網站管理的會員審核頁勾選需要的兼任職務。':'請洽網站管理員指派財務職務。'}</article>:<>
  {tab===learn&&!lab&&<Course role={role} demo={demo} start={n=>{practice(n);window.scrollTo(0,0)}} leave={()=>go(home)} extras={()=>moreLessons(true)}/>}
  {tab===tracking&&<Tracking book={book}/>}
- {tab===learn&&!lab&&d&&<article><h2>三人合練與驗收</h2><p>先在這裡查看單據，再到日常頁面作帳。補件或回報時回到本頁。</p>
- <Pack month={m} attach={pay&&returned&&!locked?()=>{
- if((e.amount||e.note||e.picture)&&!confirm('放棄尚未送出的內容並開啟退回單？'))return
- form({...returned,picture:invoice(returned.date,returned.amount)});attach(true);go(daily)
- }:undefined}/>
- <Acceptance key={m+role} role={role} month={m} rev={d.rev} demo={demo}/></article>}
  {tab===home&&<>{!lab&&d&&<Desk key={d.actor+role+m} role={role} month={m} actor={d.actor} demo={demo} rev={d.rev} book={book}/>}<article><small>今日待辦 · {label(role)}</small><p>{pay?'退回 '+pending.filter(z=>z.status==='退回').length+' 筆，待付款 '+pending.filter(z=>z.status==='待付款').length+' 筆。':''}{audit?'待覆核 '+pending.filter(z=>z.status==='待覆核'&&z.maker!==d?.actor&&!z.makers?.includes(d?.actor||'')).length+' 筆。':''}{admin?'請檢查備份與月結。':''}</p>
  {r.cash<2000&&<p className={s.notice}>零用金低於 2,000 元，請先盤點再撥補。</p>}<small>下一步</small><h2>{locked?'本月已結帳':pending.length?'本月有 '+pending.length+' 筆待處理':rows.length?'核對現金和銀行餘額':'開始這個月的工作'}</h2>
  <p>{pay?'先選擇月份，再登錄收支。請款核准後，出納須另按確認付款。':'請依原單核對日期、摘要和金額，有疑問就退回並註明原因。'}{admin?' 請以不同帳號分工作帳及覆核。':''}</p>
@@ -245,6 +239,7 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  {tab===past&&(d?.history&&!demo?<Archive33/>:<article>此身分未開放歷史查詢。須使用另獲歷史查詢授權的會員帳號及解鎖檔。</article>)}
  {tab===backup&&<article><h2>異動紀錄</h2>{admin&&<><p>每次變更前保存快照。「每日 · 兩處已比對」表示當次每日副本已回讀比對。還原會取代目前帳本，並保留還原前副本。不能跨越鎖帳狀態。</p>{button('立即備份',()=>run('snapshot'))}　{button('加密異地備份並試還原',()=>run('mirror'))}{other&&<Compare a={other} b={book} m={m}/>}
  {d?.copies?.length?<p>最近備份：{new Date(d.copies[0].at).toLocaleString('zh-TW')}（{d.copies[0].kind}，版本 {d.copies[0].rev}）。每日自動備份並驗證。</p>:<p>尚無備份紀錄。</p>}<details><summary>查看帳本快照</summary>{d?.copies.map(t=><p key={t.id}>{t.kind}　{new Date(t.at).toLocaleString('zh-TW')}　版本 {t.rev}　{button('版本比較',()=>run('compare',{copy:t.id}))} {button('驗證還原',()=>run('verify',{copy:t.id}))} {button('還原 #'+t.id,()=>{if(confirm('還原到版本 '+t.rev+'？'))void run('restore',{copy:t.id})})}</p>)}</details></>}
+ {d?.owner&&!demo&&<><h2>重置資料（網站管理員）</h2><p>練習結束、正式開始前使用。重置會清空目前帳本（單據、期初、對帳與鎖帳），回到空白帳本；重置前副本會保存，可還原。職務指派與歷史帳務不受影響。</p>{reasonBox('reset',undefined,'重置資料','輸入「重置資料」四個字確認',text=>{if(text!=='重置資料'){say('請輸入「重置資料」四個字確認。');return}if(confirm('確定清空目前帳本？重置前副本會保存。'))void run('reset',{confirm:text})})}</>}
  {book.events.map((v,i)=><p key={i}>{v}</p>)}</article>}
 
  </>}</main>

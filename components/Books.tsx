@@ -1,4 +1,4 @@
-import {Desk} from './Help35'
+import {Desk,invoice} from './Help35'
 import {Category,Approval,Submission,Slip} from './Smart34'
 import {display,summary} from '@/lib/accounts34'
 import {Course,type Lab} from './Course33'

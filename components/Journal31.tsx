@@ -55,7 +55,7 @@ export function Reports({r}:{r:Result}){
  <article><h2>資產負債表</h2><Table cols={['期末類別','科目','金額']} rows={[...names.filter(n=>!['收入','支出'].includes(group(n))).map(n=>[group(n),title(n),r.bal[n]*(group(n)==='資產'?1:-1)]),['合計','資產',r.assets],['合計','負債',r.liability],['合計','基金與淨值',r.funds],['累計','未結轉餘絀',r.earned],['合計','負債及淨值',r.liability+r.funds+r.earned],['檢核','平衡差額',r.diff]]}/></article></>
 }
 export function Annual({book}:{book:any}){
- const years:string[]=[...new Set(book.rows.map((z:any)=>z.date.slice(0,4)))].sort()
+ const years:string[]=[...new Set<string>(book.rows.map((z:any)=>z.date.slice(0,4)))].sort()
  const [y,setY]=useState<string>(years[years.length-1]||String(new Date().getFullYear()))
  const [org,setOrg]=useState(()=>typeof window==='undefined'?'':localStorage.getItem('nk-org')||'')
  const [budget,setBudget]=useState<Record<string,number>>(()=>{try{return typeof window==='undefined'?{}:JSON.parse(localStorage.getItem('nk-budget-'+y)||'{}')}catch{return{}}})

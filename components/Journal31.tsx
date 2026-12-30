@@ -54,37 +54,69 @@ export function Reports({r}:{r:Result}){
  <article><h2>收支餘絀表</h2><Table cols={['本月類別','科目','金額']} rows={[...names.filter(n=>['收入','支出'].includes(group(n))).map(n=>[group(n),title(n),(r.flow[n]||0)*(group(n)==='收入'?-1:1)]),['合計','收入',r.inc],['合計','支出',r.out],['合計','餘絀',r.inc-r.out]]}/></article>
  <article><h2>資產負債表</h2><Table cols={['期末類別','科目','金額']} rows={[...names.filter(n=>!['收入','支出'].includes(group(n))).map(n=>[group(n),title(n),r.bal[n]*(group(n)==='資產'?1:-1)]),['合計','資產',r.assets],['合計','負債',r.liability],['合計','基金與淨值',r.funds],['累計','未結轉餘絀',r.earned],['合計','負債及淨值',r.liability+r.funds+r.earned],['檢核','平衡差額',r.diff]]}/></article></>
 }
-export function Annual({book}:{book:any}){
- const years:string[]=[...new Set<string>(book.rows.map((z:any)=>z.date.slice(0,4)))].sort()
- const [y,setY]=useState<string>(years[years.length-1]||String(new Date().getFullYear()))
- const [org,setOrg]=useState(()=>typeof window==='undefined'?'':localStorage.getItem('nk-org')||'')
- const [budget,setBudget]=useState<Record<string,number>>(()=>{try{return typeof window==='undefined'?{}:JSON.parse(localStorage.getItem('nk-budget-'+y)||'{}')}catch{return{}}})
+type AssetRow={id:string,no:string,code:string,name:string,date:string,unit:string,qty:number,cost:number,depYear:number,depAcc:number,place:string,note:string}
+export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)=>void,canEdit:boolean}){
+ const nowY=new Date().getFullYear()
+ const years:string[]=[...new Set<string>([...book.rows.map((z:any)=>z.date.slice(0,4)),...Object.keys(book.budgets||{}),String(nowY),String(nowY+1)])].sort()
+ const [y,setY]=useState<string>(String(nowY))
+ const [org,setOrg]=useState<string>(()=>book.org||(typeof window==='undefined'?'':localStorage.getItem('nk-org')||''))
+ const serverBudget:Record<string,number>=(book.budgets&&book.budgets[y])||{}
+ const localBudget=(v:string):Record<string,number>=>{try{return typeof window==='undefined'?{}:JSON.parse(localStorage.getItem('nk-budget-'+v)||'{}')}catch{return{}}}
+ const [budget,setBudget]=useState<Record<string,number>>(()=>Object.keys(serverBudget).length?serverBudget:localBudget(y))
+ const [assets,setAssets]=useState<AssetRow[]>(()=>Array.isArray(book.assets)?book.assets:[])
  const r=ledger(book,y+'-12')
  const flow:Record<string,number>={}
  for(const e of book.rows.filter((z:any)=>z.status==='已入帳'&&z.date.startsWith(y)))for(const [k,n] of journalLines(e))flow[k]=(flow[k]||0)+n
- const names=Object.keys(flow).sort()
- const inc=names.filter(n=>group(n)==='收入'),out=names.filter(n=>group(n)==='支出')
- const amt=(n:string)=>flow[n]*(group(n)==='收入'?-1:1)
+ const flowNames=Object.keys(flow).sort()
+ const subjectNames=Object.keys(codes).filter(n=>['收入','支出'].includes(group(n))).sort()
+ const allNames=[...new Set<string>([...subjectNames,...flowNames,...Object.keys(budget)])].sort()
+ const inc=allNames.filter(n=>group(n)==='收入'),out=allNames.filter(n=>group(n)==='支出')
+ const amt=(n:string)=>(flow[n]||0)*(group(n)==='收入'?-1:1)
  const tot=(a:string[])=>a.reduce((s,n)=>s+amt(n),0)
  const bud=(n:string)=>budget[n]||0
- const setB=(n:string,v:number)=>{const b={...budget,[n]:v};setBudget(b);localStorage.setItem('nk-budget-'+y,JSON.stringify(b))}
+ const budTot=(a:string[])=>a.reduce((s,n)=>s+bud(n),0)
  const row=(n:string)=>[title(n),amt(n),bud(n),Math.max(amt(n)-bud(n),0),Math.max(bud(n)-amt(n),0)]
  const roc=Number(y)-1911
  const fund=(k:string)=>-(r.bal[k]||0)
  const fundFlow=(k:string)=>-(flow[k]||0)
- return <article><h2>年度決算（社會局會計報告）</h2>
- <p>依社會團體財務處理辦法第12條產出四表：收支決算表、資產負債表、財產目錄、基金收支表。預算數請逐科填入（存本機瀏覽器），列印前填團體名稱。</p>
- <label>團體名稱<input value={org} onChange={e=>{setOrg(e.target.value);localStorage.setItem('nk-org',e.target.value)}} placeholder="例如社團法人○○協會"/></label>
- <label>年度<select value={y} onChange={e=>{setY(e.target.value);try{setBudget(JSON.parse(localStorage.getItem('nk-budget-'+e.target.value)||'{}'))}catch{setBudget({})}}}>{[...new Set([...years,String(new Date().getFullYear())])].sort().map(v=><option key={v} value={v}>民國{Number(v)-1911}年（{v}）</option>)}</select></label>
+ const budgetDirty=JSON.stringify(Object.fromEntries(Object.entries(budget).filter(([,v])=>v>0)))!==JSON.stringify(serverBudget)
+ const assetsDirty=JSON.stringify(assets)!==JSON.stringify(Array.isArray(book.assets)?book.assets:[])
+ const net=(a:AssetRow)=>a.cost-a.depAcc
+ const assetNet=assets.reduce((s,a)=>s+net(a),0)
+ const editAsset=(i:number,patch:Partial<AssetRow>)=>setAssets(assets.map((a,j)=>j===i?{...a,...patch}:a))
+ const sign=<p>製表：＿＿＿＿　出納：＿＿＿＿　會計：＿＿＿＿　秘書長或總幹事：＿＿＿＿　團體負責人：＿＿＿＿</p>
+ return <article><h2>年度決算與預算（社會局會計報告）</h2>
+ <p>依社會團體財務處理辦法第11、12條：會計年度終了後三個月內，連同當年度工作計畫、收支預算表，提經會員大會通過後報主管機關備查；會計報告含收支決算表、資產負債表、財產目錄、基金收支表。預算與財產登記簿存雲端帳本，會計或財務主管可維護。</p>
+ <label>團體名稱<input value={org} onChange={e=>{setOrg(e.target.value);localStorage.setItem('nk-org',e.target.value)}} onBlur={()=>{if(canEdit&&org.trim()&&org.trim()!==book.org)run('org',{org:org.trim()})}} placeholder="例如社團法人○○協會"/></label>
+ <label>年度<select value={y} onChange={e=>{setY(e.target.value);const sv=(book.budgets&&book.budgets[e.target.value])||{};setBudget(Object.keys(sv).length?sv:localBudget(e.target.value))}}>{years.map(v=><option key={v} value={v}>民國{Number(v)-1911}年（{v}）</option>)}</select></label>
+ <h3>{org||'團體名稱'}　收支預算表</h3><p>中華民國{roc}年1月1日至{roc}年12月31日止。逐科填預算數後按儲存，決算表增減比較共用同一份預算。</p>
+ {canEdit?<>{allNames.map(n=><label key={n}>{title(n)} 預算數<input type="number" min="0" value={bud(n)||''} onChange={e=>setBudget({...budget,[n]:Math.max(0,Number(e.target.value)||0)})}/></label>)}
+ <button disabled={!budgetDirty} onClick={()=>run('budget',{y,values:budget})}>儲存{roc}年度預算{budgetDirty?'（未儲存）':''}</button></>:<p>預算由會計或財務主管維護，本面板僅供查閱。</p>}
+ <Table cols={['科目','預算數']} rows={[...inc.map(n=>[title(n),bud(n)]),['收入合計',budTot(inc)],...out.map(n=>[title(n),bud(n)]),['支出合計',budTot(out)],['預計餘絀',budTot(inc)-budTot(out)]]}/>
+ {sign}
  <h3>{org||'團體名稱'}　收支決算表</h3><p>中華民國{roc}年1月1日至{roc}年12月31日止</p>
- {[...inc,...out].map(n=><label key={n}>{title(n)} 預算數<input type="number" value={bud(n)||''} onChange={e=>setB(n,Number(e.target.value)||0)}/></label>)}
- <Table cols={['科目','決算數','預算數','增加','減少']} rows={[...inc.map(row),['收入合計',tot(inc),inc.reduce((s,n)=>s+bud(n),0),'',''],...out.map(row),['支出合計',tot(out),out.reduce((s,n)=>s+bud(n),0),'',''],['本期餘絀',tot(inc)-tot(out),'','','']]}/>
+ <Table cols={['科目','決算數','預算數','增加','減少']} rows={[...inc.filter(n=>amt(n)||bud(n)).map(row),['收入合計',tot(inc),budTot(inc),'',''],...out.filter(n=>amt(n)||bud(n)).map(row),['支出合計',tot(out),budTot(out),'',''],['本期餘絀',tot(inc)-tot(out),budTot(inc)-budTot(out),'','']]}/>
  <h3>{org||'團體名稱'}　資產負債表</h3><p>中華民國{roc}年12月31日</p>
  <Table cols={['類別','科目','金額']} rows={[...Object.keys(r.bal).sort().filter(n=>!['收入','支出'].includes(group(n))).map(n=>[group(n),title(n),r.bal[n]*(group(n)==='資產'?1:-1)]),['合計','資產',r.assets],['合計','負債',r.liability],['合計','基金及淨值',r.funds],['累計','未結轉餘絀',r.earned],['合計','負債、基金暨餘絀',r.liability+r.funds+r.earned],['檢核','平衡差額',r.diff]]}/>
- <h3>{org||'團體名稱'}　財產目錄</h3><p>中華民國{roc}年12月31日。固定資產明細（編號、購置日期、折舊、存放地點）須另備財產登記簿，本表列帳面總額。</p>
- <Table cols={['會計科目','財產名稱','淨值']} rows={[['1500','固定資產',r.bal['1500']||0],['合計','',r.bal['1500']||0]]}/>
+ <h3>{org||'團體名稱'}　財產目錄</h3><p>中華民國{roc}年12月31日。財產登記簿逐筆維護：編號不可重複，折舊由會計依耐用年限填列本年與累計數，系統不自動提列。</p>
+ {canEdit?<>{assets.map((a,i)=><div className={s.grid} key={a.id}>
+ <label>財產編號<input value={a.no} onChange={e=>editAsset(i,{no:e.target.value})}/></label>
+ <label>會計科目<input value={a.code} onChange={e=>editAsset(i,{code:e.target.value})}/></label>
+ <label>財產名稱<input value={a.name} placeholder="例如冷氣機" onChange={e=>editAsset(i,{name:e.target.value})}/></label>
+ <label>購置日期<input type="date" value={a.date} onChange={e=>editAsset(i,{date:e.target.value})}/></label>
+ <label>單位<input value={a.unit} onChange={e=>editAsset(i,{unit:e.target.value})}/></label>
+ <label>數量<input type="number" min="1" value={a.qty||''} onChange={e=>editAsset(i,{qty:Math.max(0,Number(e.target.value)||0)})}/></label>
+ <label>原值<input type="number" min="0" value={a.cost||''} onChange={e=>editAsset(i,{cost:Math.max(0,Number(e.target.value)||0)})}/></label>
+ <label>折舊（本年）<input type="number" min="0" value={a.depYear||''} onChange={e=>editAsset(i,{depYear:Math.max(0,Number(e.target.value)||0)})}/></label>
+ <label>折舊（累計）<input type="number" min="0" value={a.depAcc||''} onChange={e=>editAsset(i,{depAcc:Math.max(0,Number(e.target.value)||0)})}/></label>
+ <label>存放地點<input value={a.place} placeholder="例如會堂" onChange={e=>editAsset(i,{place:e.target.value})}/></label>
+ <label>說明<input value={a.note} onChange={e=>editAsset(i,{note:e.target.value})}/></label>
+ <button onClick={()=>setAssets(assets.filter((_,j)=>j!==i))}>刪除此筆</button></div>)}
+ <button onClick={()=>setAssets([...assets,{id:'a'+Date.now(),no:'P'+String(assets.length+1).padStart(3,'0'),code:'1500',name:'',date:'',unit:'件',qty:1,cost:0,depYear:0,depAcc:0,place:'',note:''}])}>新增財產</button>　<button disabled={!assetsDirty} onClick={()=>run('assets',{assets})}>儲存財產登記簿{assetsDirty?'（未儲存）':''}</button></>:<p>財產登記簿由會計或財務主管維護，本面板僅供查閱。</p>}
+ <Table cols={['財產編號','會計科目','財產名稱','購置日期','單位','數量','原值','折舊（本年）','折舊（累計）','淨值','存放地點','說明']} rows={[...assets.map(a=>[a.no,a.code,a.name,a.date,a.unit,a.qty,a.cost,a.depYear,a.depAcc,net(a),a.place,a.note]),['合計','','','','','',assets.reduce((s,a)=>s+a.cost,0),assets.reduce((s,a)=>s+a.depYear,0),assets.reduce((s,a)=>s+a.depAcc,0),assetNet,'','']]}/>
+ <p>財產淨值合計 {assetNet.toLocaleString()} 元；資產負債表固定資產（1500）帳面 {(r.bal['1500']||0).toLocaleString()} 元；差額 {(assetNet-(r.bal['1500']||0)).toLocaleString()} 元{assetNet===(r.bal['1500']||0)?'，兩者一致。':'，請核對登記簿與帳面是否一致。'}</p>
  <h3>{org||'團體名稱'}　基金收支表</h3><p>中華民國{roc}年1月1日至{roc}年12月31日止</p>
  <Table cols={['科目','年初餘額','本年增減','年末餘額']} rows={[['3110 基金',fund('3110')-fundFlow('3110'),fundFlow('3110'),fund('3110')],['3110A 指定基金',fund('3110A')-fundFlow('3110A'),fundFlow('3110A'),fund('3110A')],['3111 準備基金孳息',fund('3111')-fundFlow('3111'),fundFlow('3111'),fund('3111')],['合計',fund('3110')+fund('3110A')+fund('3111')-fundFlow('3110')-fundFlow('3110A')-fundFlow('3111'),fundFlow('3110')+fundFlow('3110A')+fundFlow('3111'),fund('3110')+fund('3110A')+fund('3111')]]}/>
- <p>製表：＿＿＿＿　出納：＿＿＿＿　會計：＿＿＿＿　秘書長或總幹事：＿＿＿＿　團體負責人：＿＿＿＿</p>
- <button onClick={()=>window.print()}>列印年度決算</button></article>
+ {sign}
+ <button onClick={()=>window.print()}>列印預算與年度決算</button></article>
 }

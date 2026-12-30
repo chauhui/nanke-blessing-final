@@ -227,7 +227,7 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
 
  {tab===reports&&<><article><h2>本月報表</h2>{stats}{target?.op==='count'&&<><label>模擬核對金額<input type='number' value={count} onChange={ev=>enter(ev.target.value)}/></label>{button(target.button,()=>run('count',{amount:Number(count)}))}</>}{button('列印報表',()=>window.print())}<p>報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
  <article><h2>奉獻明細</h2><Table cols={['奉獻日期','分類','摘要','帳戶','清點人','金額']} rows={rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,display(z.category),z.note,z.via,z.counters||'—',z.amount])}/></article>
- <Reports r={r}/><Annual book={book}/></>}
+ <Reports r={r}/><Annual book={book} run={run} canEdit={audit&&!lab}/></>}
  {tab===monthEnd&&<article><h2>月底對帳與結帳</h2><p>未附圖片 {rows.filter(z=>!z.picture).length} 筆，請逐筆確認原始憑證。異常現金、待辦與未結差異均會擋下鎖帳。</p>
  {audit&&!locked&&reasonBox('issue',undefined,'登記未達帳或差異','日期、金額、待查原因及經辦',text=>void run('issue',{reason:text}))}
  {book.issues?.filter(z=>z.m===m).map(z=><p key={z.id}>{z.why}　{z.resolution||'待查'}　{!z.resolution&&audit&&!locked&&reasonBox('resolve',z.id,'結案（填查核依據）','例如已核對存摺，差額為手續費',text=>void run('resolve',{id:z.id,reason:text}))}</p>)}

@@ -120,7 +120,7 @@ export default async function books(req:NextApiRequest,res:NextApiResponse){
  }
  if(!reading){
  allow(!x.role||role===x.role,"職務已變更，請重新整理。")
- allow(typeof x.op==='string'&&['save','remove','void','opening','approve','pay','reject','reconcile','close','snapshot','restore','issue','resolve','askOpen','reopen','mirror','reset'].includes(x.op))
+ allow(typeof x.op==='string'&&['save','remove','void','opening','approve','pay','reject','reconcile','close','snapshot','restore','issue','resolve','askOpen','reopen','mirror','reset','budget','assets','org'].includes(x.op))
  allow(x.rev===b.rev,'其他同工已更新，請按重新整理再核對。')
  let action=''
  if(x.op==='reset'){

@@ -5,14 +5,15 @@ export const types=['奉獻','收入','支出','請款','轉帳']
 export const wallets=['現金','銀行','建堂專戶']
 export const roles=['出納','會計','管理員']
 export type Entry=Info & {serial?:string,account?:string,corrections?:string[],items?:Line[],id:string,date:string,type:string,via:string,amount:number,note:string,category:string,status:string,reason:string}
-export type Book=Work & {initial?:Line[],since?:string,proof?:Record<string,string[]>,rows:Entry[],opening:number[],checks:Record<string,{bank:number,cash:number}>,closed:string[],events:string[]}
+export type Asset={id:string,no:string,code:string,name:string,date:string,unit:string,qty:number,cost:number,depYear:number,depAcc:number,place:string,note:string}
+export type Book=Work & {initial?:Line[],since?:string,proof?:Record<string,string[]>,rows:Entry[],opening:number[],checks:Record<string,{bank:number,cash:number}>,closed:string[],events:string[],org?:string,budgets?:Record<string,Record<string,number>>,assets?:Asset[]}
 export const blank=():Book=>({rows:[],opening:[0,0],checks:{},closed:[],events:[]})
 export const report=ledger
 function check(ok:unknown,msg:string):asserts ok{if(!ok)throw Error(msg)}
 const money=(n:number)=>Number.isSafeInteger(n)&&n>=0&&n<=999999999
 const valid=(m:string)=>typeof m==='string'&&/^20\d\d-(0[1-9]|1[012])$/.test(m)
 const clean=(s:unknown,n:number)=>typeof s==='string'&&s.trim().length<=n?s.trim():''
-export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],special?:Bank[],confirmed?:boolean,classification?:string,op:string,m:string,entry:Entry,id:string,reason:string,cash:number,bank:number},id:string,actor:string){
+export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],special?:Bank[],confirmed?:boolean,classification?:string,op:string,m:string,entry:Entry,id:string,reason:string,cash:number,bank:number,y?:string,values?:Record<string,number>,assets?:Asset[],org?:string},id:string,actor:string){
  check(actor,"請重新登入")
  const admin=role==='管理員',pay=admin||role==='出納',audit=admin||role==='會計'
  const {op,m}=x,find=b.rows.find(r=>r.id===x.id)
@@ -28,6 +29,29 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  }
  const text=m+(op==='askOpen'?' 反結帳申請 '+b.reopen?.why:' 主管核准反結帳')
  b.events.unshift(new Date().toISOString()+' '+text);return text
+ }
+ if(op==='budget'||op==='assets'||op==='org'){
+ check(audit,'限會計或財務主管維護預算與財產登記簿。')
+ let text=''
+ if(op==='org'){const org=clean(x.org,60);check(org,'請填團體名稱。');b.org=org;text='設定團體名稱 '+org}
+ else if(op==='budget'){
+ check(typeof x.y==='string'&&/^20\d\d$/.test(x.y)&&x.values&&typeof x.values==='object'&&!Array.isArray(x.values),'請確認預算年度。')
+ const entries=Object.entries(x.values!)
+ check(entries.length<=200&&entries.every(([k,v])=>k.length<=30&&money(v)),'預算數須為非負整數。')
+ b.budgets??={};b.budgets[x.y!]=Object.fromEntries(entries.filter(([,v])=>v>0));text='儲存 '+x.y+' 年度收支預算'
+ }else{
+ check(Array.isArray(x.assets)&&x.assets.length<=500,'財產筆數過多。')
+ const seen=new Set<string>()
+ b.assets=x.assets!.map(a=>{
+ const no=clean(a?.no,20),name=clean(a?.name,60)
+ check(no&&name&&!seen.has(no),'財產編號不可重複，名稱必填。');seen.add(no)
+ check(!a.date||/^20\d\d-\d\d-\d\d$/.test(a.date),'購置日期格式不正確。')
+ check(Number.isSafeInteger(a.qty)&&a.qty>0&&money(a.cost)&&money(a.depYear)&&money(a.depAcc)&&a.depAcc<=a.cost,'數量、原值與折舊請確認（累計折舊不可超過原值）。')
+ return {id:clean(a.id,40)||id+'-'+no,no,code:clean(a.code,20)||'1500',name,date:a.date||'',unit:clean(a.unit,10)||'件',qty:a.qty,cost:a.cost,depYear:a.depYear,depAcc:a.depAcc,place:clean(a.place,40),note:clean(a.note,80)}
+ })
+ text='儲存財產登記簿 '+b.assets.length+' 筆'
+ }
+ b.events.unshift(new Date().toISOString()+' '+(role==='管理員'?'財務主管':role)+' '+text);return text
  }
  check(valid(m)&&m>last,'該月份已鎖定，請切換月份。')
  check(!find||find.date.startsWith(m),'請先切換到該筆月份。')

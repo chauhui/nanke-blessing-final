@@ -56,9 +56,9 @@ export function Reports({r}:{r:Result}){
 }
 export function Annual({book}:{book:any}){
  const years=[...new Set(book.rows.map((z:any)=>z.date.slice(0,4)))].sort()
- const [y,setY]=useState(years.at(-1)||String(new Date().getFullYear()))
- const [org,setOrg]=useState(()=>localStorage.getItem('nk-org')||'')
- const [budget,setBudget]=useState<Record<string,number>>(()=>{try{return JSON.parse(localStorage.getItem('nk-budget-'+y)||'{}')}catch{return{}}})
+ const [y,setY]=useState(years[years.length-1]||String(new Date().getFullYear()))
+ const [org,setOrg]=useState(()=>typeof window==='undefined'?'':localStorage.getItem('nk-org')||'')
+ const [budget,setBudget]=useState<Record<string,number>>(()=>{try{return typeof window==='undefined'?{}:JSON.parse(localStorage.getItem('nk-budget-'+y)||'{}')}catch{return{}}})
  const r=ledger(book,y+'-12')
  const flow:Record<string,number>={}
  for(const e of book.rows.filter((z:any)=>z.status==='已入帳'&&z.date.startsWith(y)))for(const [k,n] of journalLines(e))flow[k]=(flow[k]||0)+n

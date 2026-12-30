@@ -6,14 +6,14 @@ export const wallets=['現金','銀行','建堂專戶']
 export const roles=['出納','會計','管理員']
 export type Entry=Info & {serial?:string,account?:string,corrections?:string[],items?:Line[],id:string,date:string,type:string,via:string,amount:number,note:string,category:string,status:string,reason:string}
 export type Asset={id:string,no:string,code:string,name:string,date:string,unit:string,qty:number,cost:number,depYear:number,depAcc:number,place:string,note:string}
-export type Book=Work & {initial?:Line[],since?:string,proof?:Record<string,string[]>,rows:Entry[],opening:number[],checks:Record<string,{bank:number,cash:number}>,closed:string[],events:string[],org?:string,budgets?:Record<string,Record<string,number>>,assets?:Asset[]}
+export type Book=Work & {initial?:Line[],since?:string,proof?:Record<string,string[]>,rows:Entry[],opening:number[],checks:Record<string,{bank:number,cash:number}>,closed:string[],events:string[],org?:string,budgets?:Record<string,Record<string,number>>,assets?:Asset[],profile?:Record<string,string>,docs?:Record<string,Record<string,string>>}
 export const blank=():Book=>({rows:[],opening:[0,0],checks:{},closed:[],events:[]})
 export const report=ledger
 function check(ok:unknown,msg:string):asserts ok{if(!ok)throw Error(msg)}
 const money=(n:number)=>Number.isSafeInteger(n)&&n>=0&&n<=999999999
 const valid=(m:string)=>typeof m==='string'&&/^20\d\d-(0[1-9]|1[012])$/.test(m)
 const clean=(s:unknown,n:number)=>typeof s==='string'&&s.trim().length<=n?s.trim():''
-export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],special?:Bank[],confirmed?:boolean,classification?:string,op:string,m:string,entry:Entry,id:string,reason:string,cash:number,bank:number,y?:string,values?:Record<string,number>,assets?:Asset[],org?:string},id:string,actor:string){
+export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],special?:Bank[],confirmed?:boolean,classification?:string,op:string,m:string,entry:Entry,id:string,reason:string,cash:number,bank:number,y?:string,values?:Record<string,number>,assets?:Asset[],org?:string,profile?:Record<string,string>,doc?:Record<string,string>},id:string,actor:string){
  check(actor,"請重新登入")
  const admin=role==='管理員',pay=admin||role==='出納',audit=admin||role==='會計'
  const {op,m}=x,find=b.rows.find(r=>r.id===x.id)
@@ -30,7 +30,7 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  const text=m+(op==='askOpen'?' 反結帳申請 '+b.reopen?.why:' 主管核准反結帳')
  b.events.unshift(new Date().toISOString()+' '+text);return text
  }
- if(op==='budget'||op==='assets'||op==='org'){
+ if(op==='budget'||op==='assets'||op==='org'||op==='profile'||op==='docs'){
  check(audit,'限會計或財務主管維護預算與財產登記簿。')
  let text=''
  if(op==='org'){const org=clean(x.org,60);check(org,'請填團體名稱。');b.org=org;text='設定團體名稱 '+org}
@@ -39,6 +39,14 @@ export function update(b:Book,role:string,x:{initial?:Line[],normal?:Bank[],spec
  const entries=Object.entries(x.values!)
  check(entries.length<=200&&entries.every(([k,v])=>k.length<=30&&money(v)),'預算數須為非負整數。')
  b.budgets??={};b.budgets[x.y!]=Object.fromEntries(entries.filter(([,v])=>v>0));text='儲存 '+x.y+' 年度收支預算'
+ }else if(op==='profile'){
+ check(x.profile&&typeof x.profile==='object'&&!Array.isArray(x.profile),'請確認團體資料。')
+ const keys=['taxId','address','phone','chair','secretary','accountant','cashier','authority','contact','email']
+ b.profile=Object.fromEntries(keys.map(k=>[k,clean(x.profile![k],80)]));text='儲存團體送件資料'
+ }else if(op==='docs'){
+ check(typeof x.y==='string'&&/^20\d\d$/.test(x.y)&&x.doc&&typeof x.doc==='object'&&!Array.isArray(x.doc),'請確認文件年度。')
+ const keys=['meetingNo','meetingDate','meetingPlace','membersTotal','membersPresent','chair','recorder','boardDate','supervisorDate','supervisorOpinion','report','plan','letterNo','letterDate']
+ b.docs??={};b.docs[x.y!]=Object.fromEntries(keys.map(k=>[k,clean(x.doc![k],k==='report'||k==='plan'?8000:500)]));text='儲存 '+x.y+' 年度送件文件'
  }else{
  check(Array.isArray(x.assets)&&x.assets.length<=500,'財產筆數過多。')
  const seen=new Set<string>()

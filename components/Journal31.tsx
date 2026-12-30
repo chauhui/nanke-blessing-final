@@ -64,6 +64,8 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  const localBudget=(v:string):Record<string,number>=>{try{return typeof window==='undefined'?{}:JSON.parse(localStorage.getItem('nk-budget-'+v)||'{}')}catch{return{}}}
  const [budget,setBudget]=useState<Record<string,number>>(()=>Object.keys(serverBudget).length?serverBudget:localBudget(y))
  const [assets,setAssets]=useState<AssetRow[]>(()=>Array.isArray(book.assets)?book.assets:[])
+ const [profile,setProfile]=useState<Record<string,string>>(()=>book.profile||{})
+ const [doc,setDoc]=useState<Record<string,string>>(()=>((book.docs||{})[y])||{})
  const r=ledger(book,y+'-12')
  const flow:Record<string,number>={}
  for(const e of book.rows.filter((z:any)=>z.status==='已入帳'&&z.date.startsWith(y)))for(const [k,n] of journalLines(e))flow[k]=(flow[k]||0)+n
@@ -84,11 +86,32 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  const net=(a:AssetRow)=>a.cost-a.depAcc
  const assetNet=assets.reduce((s,a)=>s+net(a),0)
  const editAsset=(i:number,patch:Partial<AssetRow>)=>setAssets(assets.map((a,j)=>j===i?{...a,...patch}:a))
+ const profileDirty=JSON.stringify(profile)!==JSON.stringify(book.profile||{})
+ const docDirty=JSON.stringify(doc)!==JSON.stringify(((book.docs||{})[y])||{})
+ const rocDate=(v?:string)=>v&&/^20\d\d-\d\d-\d\d$/.test(v)?'中華民國'+(Number(v.slice(0,4))-1911)+'年'+Number(v.slice(5,7))+'月'+Number(v.slice(8,10))+'日':'中華民國＿＿年＿＿月＿＿日'
+ const prev=ledger(book,String(Number(y)-1)+'-12')
+ const cashRows=['1105','1110','1111'].map(k=>{
+ let inn=0,outt=0
+ for(const e of book.rows.filter((z:any)=>z.status==='已入帳'&&z.date.startsWith(y)))for(const [code,n] of journalLines(e))if(code===k){if(n>0)inn+=n;else outt-=n}
+ return [title(k),prev.bal[k]||0,inn,outt,r.bal[k]||0]})
+ const checklist:[string,string][]=[
+ ['團體名稱與送件資料',org&&profile.chair?'已填':'待填'],
+ [roc+'年度收支預算表（決算比較用）',Object.keys(serverBudget).length?'已儲存':'待儲存'],
+ [(roc+1)+'年度收支預算表','選年度 '+(Number(y)+1)+' 填列儲存'],
+ ['收支決算表／資產負債表／基金收支表',r.diff===0?'已產出，平衡差額 0':'已產出，平衡差額 '+r.diff+' 待核對'],
+ ['財產目錄（財產登記簿）',assets.length?'已登錄 '+assets.length+' 筆':'尚未登錄'],
+ [roc+'年度工作報告',doc.report?'已填':'待填'],
+ [(roc+1)+'年度工作計畫',doc.plan?'已填':'待填'],
+ ['會員大會會議紀錄',doc.meetingDate?'已產出（'+doc.meetingDate+'）':'待填大會日期'],
+ ['監事會審核意見書',doc.supervisorDate?'已產出':'待填審核日期'],
+ ['公文函',doc.letterNo?'已產出（'+doc.letterNo+'）':'待填發文字號'],
+ ['現金出納表／附件二決算報告表','已產出'],
+ ['12月鎖帳',book.closed&&book.closed.includes(y+'-12')?'已鎖帳':'尚未鎖帳']]
  const sign=<p>製表：＿＿＿＿　出納：＿＿＿＿　會計：＿＿＿＿　秘書長或總幹事：＿＿＿＿　團體負責人：＿＿＿＿</p>
  return <article><h2>年度決算與預算（社會局會計報告）</h2>
  <p>依社會團體財務處理辦法第11、12條：會計年度終了後三個月內，連同當年度工作計畫、收支預算表，提經會員大會通過後報主管機關備查；會計報告含收支決算表、資產負債表、財產目錄、基金收支表。預算與財產登記簿存雲端帳本，會計或財務主管可維護。</p>
  <label>團體名稱<input value={org} onChange={e=>{setOrg(e.target.value);localStorage.setItem('nk-org',e.target.value)}} onBlur={()=>{if(canEdit&&org.trim()&&org.trim()!==book.org)run('org',{org:org.trim()})}} placeholder="例如社團法人○○協會"/></label>
- <label>年度<select value={y} onChange={e=>{setY(e.target.value);const sv=(book.budgets&&book.budgets[e.target.value])||{};setBudget(Object.keys(sv).length?sv:localBudget(e.target.value))}}>{years.map(v=><option key={v} value={v}>民國{Number(v)-1911}年（{v}）</option>)}</select></label>
+ <label>年度<select value={y} onChange={e=>{setY(e.target.value);const sv=(book.budgets&&book.budgets[e.target.value])||{};setBudget(Object.keys(sv).length?sv:localBudget(e.target.value));setDoc(((book.docs||{})[e.target.value])||{})}}>{years.map(v=><option key={v} value={v}>民國{Number(v)-1911}年（{v}）</option>)}</select></label>
  <h3>{org||'團體名稱'}　收支預算表</h3><p>中華民國{roc}年1月1日至{roc}年12月31日止。逐科填預算數後按儲存，決算表增減比較共用同一份預算。</p>
  {canEdit?<>{allNames.map(n=><label key={n}>{title(n)} 預算數<input type="number" min="0" value={bud(n)||''} onChange={e=>setBudget({...budget,[n]:Math.max(0,Number(e.target.value)||0)})}/></label>)}
  <button disabled={!budgetDirty} onClick={()=>run('budget',{y,values:budget})}>儲存{roc}年度預算{budgetDirty?'（未儲存）':''}</button></>:<p>預算由會計或財務主管維護，本面板僅供查閱。</p>}
@@ -117,6 +140,48 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <p>財產淨值合計 {assetNet.toLocaleString()} 元；資產負債表固定資產（1500）帳面 {(r.bal['1500']||0).toLocaleString()} 元；差額 {(assetNet-(r.bal['1500']||0)).toLocaleString()} 元{assetNet===(r.bal['1500']||0)?'，兩者一致。':'，請核對登記簿與帳面是否一致。'}</p>
  <h3>{org||'團體名稱'}　基金收支表</h3><p>中華民國{roc}年1月1日至{roc}年12月31日止</p>
  <Table cols={['科目','年初餘額','本年增減','年末餘額']} rows={[['3110 基金',fund('3110')-fundFlow('3110'),fundFlow('3110'),fund('3110')],['3110A 指定基金',fund('3110A')-fundFlow('3110A'),fundFlow('3110A'),fund('3110A')],['3111 準備基金孳息',fund('3111')-fundFlow('3111'),fundFlow('3111'),fund('3111')],['合計',fund('3110')+fund('3110A')+fund('3111')-fundFlow('3110')-fundFlow('3110A')-fundFlow('3111'),fundFlow('3110')+fundFlow('3110A')+fundFlow('3111'),fund('3110')+fund('3110A')+fund('3111')]]}/>
+ <h3>社會局送件包</h3>
+ <p>一次產出送主管機關備查的整套文件：公文函、會員大會會議紀錄、監事會審核意見書、工作報告、工作計畫、現金出納表、附件二簡化決算報告表，連同上方預算表與決算四表。先填團體資料與本年度文件，按儲存後列印送件包，簽章用印後送件。</p>
+ {canEdit?<>
+ <h4>團體送件資料</h4>
+ {([['taxId','統一編號'],['address','會址'],['phone','電話'],['chair','理事長'],['secretary','秘書長或總幹事'],['accountant','會計'],['cashier','出納'],['authority','主管機關'],['contact','承辦人'],['email','電子郵件']] as [string,string][]).map(([k,label])=><label key={k}>{label}<input value={profile[k]||''} placeholder={k==='authority'?'例如臺南市政府社會局':''} onChange={e=>setProfile({...profile,[k]:e.target.value})}/></label>)}
+ <button disabled={!profileDirty} onClick={()=>run('profile',{profile})}>儲存團體資料{profileDirty?'（未儲存）':''}</button>
+ <h4>{roc}年度文件（工作報告為{roc}年、工作計畫為{roc+1}年）</h4>
+ {([['letterNo','發文字號'],['letterDate','發文日期'],['meetingNo','會員大會屆次'],['meetingDate','會員大會日期'],['meetingPlace','會員大會地點'],['membersTotal','應出席會員人數'],['membersPresent','出席會員人數'],['chair','大會主席'],['recorder','會議記錄'],['boardDate','理事會通過日期'],['supervisorDate','監事會審核日期']] as [string,string][]).map(([k,label])=><label key={k}>{label}<input type={k.endsWith('Date')?'date':'text'} value={doc[k]||''} placeholder={k==='letterNo'?'例如南福字第'+(roc+1)+'001號':k==='meetingNo'?'例如第3屆第2次':''} onChange={e=>setDoc({...doc,[k]:e.target.value})}/></label>)}
+ <label>監事會審核意見<textarea rows={3} style={{width:'100%'}} value={doc.supervisorOpinion||''} placeholder="例如經審核帳目相符，無異議" onChange={e=>setDoc({...doc,supervisorOpinion:e.target.value})}/></label>
+ <label>{roc}年度工作報告<textarea rows={8} style={{width:'100%'}} value={doc.report||''} placeholder={'一、會務\n二、業務活動\n三、財務概況'} onChange={e=>setDoc({...doc,report:e.target.value})}/></label>
+ <label>{roc+1}年度工作計畫<textarea rows={8} style={{width:'100%'}} value={doc.plan||''} placeholder={'一、會務\n二、業務活動\n三、經費籌措'} onChange={e=>setDoc({...doc,plan:e.target.value})}/></label>
+ <button disabled={!docDirty} onClick={()=>run('docs',{y,doc})}>儲存{roc}年度文件{docDirty?'（未儲存）':''}</button>
+ </>:<p>送件資料由會計或財務主管維護，本面板僅供查閱與列印。</p>}
+ <h4>送件清單檢核</h4>
+ <Table cols={['文件','狀態']} rows={checklist}/>
+ <h4>公文函</h4>
+ <div style={{border:'1px solid #999',padding:16,lineHeight:1.9}}>
+ <p style={{textAlign:'center',fontSize:'1.3em'}}>{org||'團體名稱'}　函</p>
+ <p>地址：{profile.address||'＿＿＿＿'}<br/>電話：{profile.phone||'＿＿＿＿'}{profile.email?'　電子郵件：'+profile.email:''}<br/>承辦人：{profile.contact||'＿＿＿＿'}</p>
+ <p>受文者：{profile.authority||'臺南市政府社會局'}<br/>發文日期：{rocDate(doc.letterDate)}<br/>發文字號：{doc.letterNo||'＿＿＿＿'}<br/>速別：普通件<br/>密等及解密條件或保密期限：普通<br/>附件：如說明三</p>
+ <p>主旨：檢送本會{roc}年度工作報告、會計報告及{roc+1}年度工作計畫、收支預算表各乙份，請備查。</p>
+ <p>說明：<br/>一、依據社會團體財務處理辦法第11條規定辦理。<br/>二、本案業經本會{doc.meetingNo||'第○屆第○次'}會員大會於{rocDate(doc.meetingDate)}審議通過{doc.boardDate?'，並經理事會於'+rocDate(doc.boardDate)+'編造':''}{doc.supervisorDate?'、監事會於'+rocDate(doc.supervisorDate)+'審核':''}。<br/>三、附件：{roc}年度工作報告、收支決算表、資產負債表、財產目錄、基金收支表、現金出納表、會員大會會議紀錄、監事會審核意見書，及{roc+1}年度工作計畫、收支預算表。</p>
+ <p>正本：{profile.authority||'臺南市政府社會局'}<br/>副本：本會存查</p>
+ <p style={{textAlign:'right'}}>理事長　{profile.chair||'＿＿＿＿'}　（簽章）</p>
+ </div>
+ <h4>{org||'團體名稱'}{doc.meetingNo||'第○屆第○次'}會員大會會議紀錄</h4>
+ <p>時間：{rocDate(doc.meetingDate)}<br/>地點：{doc.meetingPlace||'＿＿＿＿'}<br/>出席：應出席會員{doc.membersTotal||'＿'}人，出席{doc.membersPresent||'＿'}人<br/>主席：{doc.chair||profile.chair||'＿＿＿＿'}　記錄：{doc.recorder||'＿＿＿＿'}</p>
+ <p>一、主席致詞（略）<br/>二、報告事項：理事會工作報告、監事會監察報告。<br/>三、討論事項：<br/>（一）審議{roc}年度工作報告。決議：照案通過。<br/>（二）審議{roc}年度經費決算（收支決算表、資產負債表、財產目錄、基金收支表）。決議：照案通過。<br/>（三）審議{roc+1}年度工作計畫。決議：照案通過。<br/>（四）審議{roc+1}年度經費收支預算。決議：照案通過。<br/>四、臨時動議：無。<br/>五、散會。</p>
+ <p>主席：＿＿＿＿　記錄：＿＿＿＿</p>
+ <h4>監事會審核意見書</h4>
+ <p>本會監事會於{rocDate(doc.supervisorDate)}審核{roc}年度工作報告、收支決算表、資產負債表、財產目錄及基金收支表，審核意見如下：{doc.supervisorOpinion||'經審核帳目相符，無異議。'}</p>
+ <p>常務監事：＿＿＿＿　監事：＿＿＿＿　監事：＿＿＿＿</p>
+ <h4>{org||'團體名稱'}　{roc}年度工作報告</h4>
+ <div style={{whiteSpace:'pre-wrap'}}>{doc.report||'（尚未填寫）'}</div>
+ <h4>{org||'團體名稱'}　{roc+1}年度工作計畫</h4>
+ <div style={{whiteSpace:'pre-wrap'}}>{doc.plan||'（尚未填寫）'}</div>
+ <h4>{org||'團體名稱'}　現金出納表</h4><p>中華民國{roc}年1月1日至{roc}年12月31日止</p>
+ <Table cols={['帳戶','年初餘額','本年收入','本年支出','年末餘額']} rows={cashRows}/>
+ <h4>附件二　決算報告表（年度總收入新臺幣300萬元以下適用）</h4>
+ <p>{org||'團體名稱'}　中華民國{roc}年度</p>
+ <Table cols={['項目','金額']} rows={[['總收入',tot(inc)],['總支出',tot(out)],['本期餘絀',tot(inc)-tot(out)],['資產總額（'+roc+'年12月31日）',r.assets]]}/>
+ <p>製表：＿＿＿＿　會計：{profile.accountant||'＿＿＿＿'}　秘書長或總幹事：{profile.secretary||'＿＿＿＿'}　團體負責人：{profile.chair||'＿＿＿＿'}</p>
  {sign}
- <button onClick={()=>window.print()}>列印預算與年度決算</button></article>
+ <button onClick={()=>window.print()}>列印社會局送件包</button></article>
 }

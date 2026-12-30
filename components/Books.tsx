@@ -16,7 +16,7 @@ import {call,Table} from './BookTools'
 import s from '@/styles/Books.module.css'
 type State={actor:string,duties:string[],book:Book,owner:boolean,history:boolean,role:string,rev:number,copies:{id:string,at:string,kind:string,rev:number}[]}
 const fmt=(n:number)=>n.toLocaleString('zh-TW')
-const tracking='往來追蹤',home='今日工作',daily='日常作帳',reports='帳務與報表',review='收付與覆核',monthEnd='對帳與月結',learn='學習與練習',past='歷史帳務',backup='備份與紀錄'
+const tracking='往來追蹤',home='今日工作',daily='日常作帳',reports='帳務與報表',review='收付與覆核',monthEnd='對帳與月結',learn='學習與練習',past='歷史帳務',backup='備份與紀錄',bureau='社會局送件'
 const defaults=(m:string):Entry=>({id:'',date:m+'-01',amount:0,type:'奉獻',category:'',via:'現金',note:'',status:'',reason:''})
 export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boolean,training?:()=>void,exit?:()=>void}){
  const [cycle,reset]=useState(0),[offline,disconnect]=useState(false),[uncertain,check]=useState(false)
@@ -174,7 +174,7 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  {role&&<div className={s.row}><input disabled={!!lab} aria-label="帳務月份" type="month" value={m} onChange={ev=>{const v=ev.target.value;if(/^20\d\d-\d\d$/.test(v)){if((e.note||e.amount)&&!confirm('更換月份會清除尚未送出的內容。仍要切換？'))return;month(v);form(defaults(v));go(home)}}}/>{locked?'已鎖帳':checked?'已對帳':'未結帳'}　版本 {d?.rev}</div>}</header>
  {d&&d.duties?.length>1&&<div className={s.row}>切換兼任職務　{d.duties.map(v=><a key={v} href={'/member/books/?duty='+encodeURIComponent(v)}>{label(v)}</a>)}</div>}
  {role&&<p>財務管理　›　{label(role)}　›　{tab}</p>}
- <nav>{role&&[learn,home,...(pay?[daily]:[]),review,tracking,reports,monthEnd,past,backup].map(menu)}</nav>
+ <nav>{role&&[learn,home,...(pay?[daily]:[]),review,tracking,reports,bureau,monthEnd,past,backup].map(menu)}</nav>
 
  {lab&&seed&&<article id="lesson33" style={{scrollMarginTop:115,borderLeft:'5px solid #ba742b'}}><small>第 {seed.phase+1} 階段　·　第 {lab.pos%6+1} / 6 步　·　個人模擬，不寫入共用帳</small>
  {passed?<><h2>{seed.t.button}完成</h2><p>{lab.pos%6===5?'本階段已完成，交接紀錄已模擬。':'本步已保存，下一步會接續其他同工的處理結果。'}</p>{button(lab.pos%6===5?'完成本階段':'下一步',lab.advance,true)}</>:<>
@@ -227,7 +227,8 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
 
  {tab===reports&&<><article><h2>本月報表</h2>{stats}{target?.op==='count'&&<><label>模擬核對金額<input type='number' value={count} onChange={ev=>enter(ev.target.value)}/></label>{button(target.button,()=>run('count',{amount:Number(count)}))}</>}{button('列印報表',()=>window.print())}<p>報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
  <article><h2>奉獻明細</h2><Table cols={['奉獻日期','分類','摘要','帳戶','清點人','金額']} rows={rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,display(z.category),z.note,z.via,z.counters||'—',z.amount])}/></article>
- <Reports r={r}/><Annual book={book} run={run} canEdit={audit&&!lab}/></>}
+ <Reports r={r}/></>}
+ {tab===bureau&&<><article><h2>社會局送件</h2><p>年度預算、決算四表、財產登記簿與送件包（公文函、會議紀錄、工作報告與計畫）都在這一頁。先選年度，依送件清單檢核逐項補齊，最後列印送件包簽章用印。</p></article><Annual book={book} run={run} canEdit={audit&&!lab}/></>}
  {tab===monthEnd&&<article><h2>月底對帳與結帳</h2><p>未附圖片 {rows.filter(z=>!z.picture).length} 筆，請逐筆確認原始憑證。異常現金、待辦與未結差異均會擋下鎖帳。</p>
  {audit&&!locked&&reasonBox('issue',undefined,'登記未達帳或差異','日期、金額、待查原因及經辦',text=>void run('issue',{reason:text}))}
  {book.issues?.filter(z=>z.m===m).map(z=><p key={z.id}>{z.why}　{z.resolution||'待查'}　{!z.resolution&&audit&&!locked&&reasonBox('resolve',z.id,'結案（填查核依據）','例如已核對存摺，差額為手續費',text=>void run('resolve',{id:z.id,reason:text}))}</p>)}

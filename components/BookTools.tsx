@@ -8,13 +8,34 @@ export async function call(demo:boolean,body:object,signal?:AbortSignal){
  if(res.status>=500)throw Error('連線未確認')
  return r
 }
-export function Table({cols,rows}:{cols:string[],rows:(string|number)[][]}){
+const kai='"標楷體","DFKai-SB","KaiTi","BiauKai",serif'
+export function PrintStyle(){
+ return <style>{`@page{size:A4 portrait;margin:10mm 10mm 12mm}
+ @media print{body{background:#fff!important}nav,button,select,input,textarea,.no-print{display:none!important}article{box-shadow:none!important;border:none!important;background:#fff!important;padding:0!important;margin:0!important}.sheet{box-shadow:none!important;border:none!important;margin:0!important;padding:0!important;page-break-after:always}.sheet:last-of-type{page-break-after:auto}}`}</style>}
+export function Sheet({org,title,period,sign,children}:{org?:string,title:string,period?:string,sign?:boolean,children:any}){
+ const now=new Date(),roc=now.getFullYear()-1911
+ return <section className="sheet" style={{fontFamily:kai,color:'#000',background:'#fff',padding:'30px 34px',margin:'18px 0',boxShadow:'0 1px 6px rgba(0,0,0,.18)',border:'1px solid #ddd'}}>
+ <div style={{textAlign:'center',fontSize:'16pt',fontWeight:700,letterSpacing:2,lineHeight:1.4}}>{org||'團體名稱'}</div>
+ <div style={{textAlign:'center',fontSize:'14pt',fontWeight:700,letterSpacing:4,lineHeight:1.5}}>{title}</div>
+ <div style={{display:'flex',justifyContent:'space-between',gap:12,fontSize:'12pt',fontWeight:700,margin:'4px 0 8px'}}><span>製表日期：中華民國{roc}年{now.getMonth()+1}月{now.getDate()}日</span>{period&&<span>期間：{period}</span>}</div>
+ {children}
+ {sign&&<div style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:14,fontSize:'11pt',marginTop:30}}>{['團體負責人','秘書長','會計','出納','製表'].map(v=><span key={v}>{v}：<span style={{display:'inline-block',minWidth:72,borderBottom:'1px solid #000'}}>&nbsp;</span></span>)}</div>}
+ </section>}
+export function DocSheet({org,title,children}:{org?:string,title:string,children:any}){
+ return <section className="sheet" style={{fontFamily:kai,color:'#000',background:'#fff',padding:'36px 44px',margin:'18px 0',boxShadow:'0 1px 6px rgba(0,0,0,.18)',border:'1px solid #ddd',fontSize:'12.5pt',lineHeight:1.95}}>
+ {org&&<div style={{textAlign:'center',fontSize:'16pt',fontWeight:700,letterSpacing:2,lineHeight:1.4}}>{org}</div>}
+ <div style={{textAlign:'center',fontSize:'14pt',fontWeight:700,letterSpacing:3,lineHeight:1.6,marginBottom:14}}>{title}</div>
+ {children}</section>}
+export function Table({cols,rows,small}:{cols:string[],rows:(string|number)[][],small?:boolean}){
  const csv=()=>{
  const quote=(x:string|number)=>'"'+String(x).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"'
  const url=URL.createObjectURL(new Blob(['\ufeff'+[cols,...rows].map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
  const a=document.createElement('a');a.href=url;a.download='財務帳務-'+cols[0]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
- return <><div className={s.scroll}><table><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{typeof v==='number'?v.toLocaleString('zh-TW'):v}</td>)}</tr>)}</tbody></table></div><p>{rows.length} 筆　<button onClick={csv}>下載 CSV</button></p></>
-}
+ const total=(r:(string|number)[])=>/合計|總額|總計|淨額|小計|餘絀|平衡差額/.test(r.filter(v=>typeof v==='string').join(''))
+ return <><div className={s.scroll}><table style={{width:'100%',borderCollapse:'collapse',fontFamily:kai,fontSize:small?'9.5pt':'11pt',color:'#000'}}>
+ <thead><tr>{cols.map(c=><th key={c} style={{fontWeight:700,textAlign:'center',padding:'4px 8px',borderBottom:'1.5px solid #000',whiteSpace:'nowrap'}}>{c}</th>)}</tr></thead>
+ <tbody>{rows.map((r,i)=>{const t=total(r);return <tr key={i} style={t?{fontWeight:700}:{}}>{r.map((v,j)=><td key={j} style={{padding:'3px 8px',textAlign:typeof v==='number'?'right':'left',fontVariantNumeric:'tabular-nums',whiteSpace:typeof v==='number'?'nowrap':'normal',borderTop:t?'1px solid #000':'none',borderBottom:t&&i===rows.length-1?'3px double #000':'none'}}>{typeof v==='number'?v.toLocaleString('zh-TW'):v}</td>)}</tr>})}</tbody></table></div>
+ <p className="no-print">{rows.length} 筆　<button onClick={csv}>下載 CSV</button></p></>}
 type Voucher={date:string,id:string,note?:string,lines:[string,number][]}
 export function History(){
  const [data,set]=useState<Record<string,Voucher[]>>({}),[part,choose]=useState('115 上半年'),[q,search]=useState(''),[msg,say]=useState('')

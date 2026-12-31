@@ -12,7 +12,7 @@ import {title,type Line,sum} from '@/lib/ledger31'
 import {label} from './FinanceRoles'
 import {useState,useEffect,useRef} from 'react'
 import {Book,Entry,blank,report,types,wallets} from '@/lib/books'
-import {call,Table} from './BookTools'
+import {call,Table,Sheet,PrintStyle} from './BookTools'
 import s from '@/styles/Books.module.css'
 type State={actor:string,duties:string[],book:Book,owner:boolean,history:boolean,role:string,rev:number,copies:{id:string,at:string,kind:string,rev:number}[]}
 const fmt=(n:number)=>n.toLocaleString('zh-TW')
@@ -164,7 +164,7 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  const reasonBox=(kind:string,id:string|undefined,label:string,hint:string,send:(text:string)=>void)=>
   reason?.kind===kind&&reason.id===id?<span><label>{label}<input autoFocus value={reason.text} placeholder={hint} onChange={v=>setReason({kind,id,text:v.target.value})}/></label>{button('確認送出',()=>{if(reason.text.trim()){send(reason.text.trim());setReason(null)}})}{button('取消',()=>setReason(null))}</span>
   :button(label.replace(/（.*）/,''),()=>setReason({kind,id,text:''}))
- return <main className={s.page}>
+ return <main className={s.page}><PrintStyle/>
  <div className={s.row}>{lab&&<>{button('離開個人練習',lab.leave)}{button('從頭開始',async()=>{
  if(lock.current||offline||!confirm('只清除自己目前職務的實境教學進度，回到第一階段第一步？共用帳及其他教材不受影響。'))return
  lock.current=true;wait(true)
@@ -225,9 +225,9 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  {z.status==='待付款'&&pay&&button('確認付款',()=>act('pay'),true)}
  {admin&&['已入帳','待付款'].includes(z.status)&&reasonBox('void',z.id,'撤銷核准（填原因）','撤銷後退出報表，例如金額誤植',text=>void run('void',{id:z.id,reason:text}))}</div>}</article>})}</>}
 
- {tab===reports&&<><article><h2>本月報表</h2>{stats}{target?.op==='count'&&<><label>模擬核對金額<input type='number' value={count} onChange={ev=>enter(ev.target.value)}/></label>{button(target.button,()=>run('count',{amount:Number(count)}))}</>}{button('列印報表',()=>window.print())}<p>報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
- <article><h2>奉獻明細</h2><Table cols={['奉獻日期','分類','摘要','帳戶','清點人','金額']} rows={rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,display(z.category),z.note,z.via,z.counters||'—',z.amount])}/></article>
- <Reports r={r}/></>}
+ {tab===reports&&<><article className="no-print"><h2>本月報表</h2>{stats}{target?.op==='count'&&<><label>模擬核對金額<input type='number' value={count} onChange={ev=>enter(ev.target.value)}/></label>{button(target.button,()=>run('count',{amount:Number(count)}))}</>}{button('列印報表',()=>window.print())}<p>報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
+ <Sheet org={book.org||'台南市南科美善福音協會'} title="奉獻明細" period={'中華民國'+(Number(m.slice(0,4))-1911)+'年'+Number(m.slice(5,7))+'月'}><Table cols={['奉獻日期','分類','摘要','帳戶','清點人','金額']} rows={[...rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,display(z.category),z.note,z.via,z.counters||'—',z.amount]),['合計','','','','',rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').reduce((a,z)=>a+z.amount,0)]]}/></Sheet>
+ <Reports r={r} org={book.org||'台南市南科美善福音協會'} period={'中華民國'+(Number(m.slice(0,4))-1911)+'年'+Number(m.slice(5,7))+'月'}/></>}
  {tab===bureau&&<><article><h2>社會局送件</h2><p>年度預算、決算四表、財產登記簿與送件包（公文函、會議紀錄、工作報告與計畫）都在這一頁。先選年度，依送件清單檢核逐項補齊，最後列印送件包簽章用印。</p></article><Annual book={book} run={run} canEdit={audit&&!lab}/></>}
  {tab===monthEnd&&<article><h2>月底對帳與結帳</h2><p>未附圖片 {rows.filter(z=>!z.picture).length} 筆，請逐筆確認原始憑證。異常現金、待辦與未結差異均會擋下鎖帳。</p>
  {audit&&!locked&&reasonBox('issue',undefined,'登記未達帳或差異','日期、金額、待查原因及經辦',text=>void run('issue',{reason:text}))}

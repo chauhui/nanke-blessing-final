@@ -172,7 +172,7 @@ type AssetRow={id:string,no:string,code:string,name:string,date:string,unit:stri
 export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)=>void,canEdit:boolean}){
  const nowY=new Date().getFullYear()
  const years:string[]=[...new Set<string>([...book.rows.map((z:any)=>z.date.slice(0,4)),...Object.keys(book.budgets||{}),String(nowY),String(nowY+1)])].sort()
- const [y,setY]=useState<string>(String(nowY))
+ const [y,setY]=useState<string>(String(new Date().getMonth()<3?nowY-1:nowY))
  const [org,setOrg]=useState<string>(()=>book.org||(typeof window==='undefined'?'':localStorage.getItem('nk-org')||'')||'台南市南科美善福音協會')
  const serverBudget:Record<string,number>=(book.budgets&&book.budgets[y])||{}
  const serverBudgetNext:Record<string,number>=(book.budgets&&book.budgets[String(Number(y)+1)])||{}
@@ -213,7 +213,7 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  const checklist:[string,string][]=[
  ['團體名稱與送件資料',org&&profile.chair?'已填':'待填'],
  [roc+'年度收支預算表（決算比較用）',Object.keys(serverBudget).length?'已儲存':'待儲存'],
- [(roc+1)+'年度收支預算表',Object.keys(serverBudgetNext).length?'已儲存':'待填列儲存'],
+ [(roc+1)+'年度收支預算表',Object.keys(serverBudgetNext).length?'已儲存':'待儲存'],
  ['收支決算表／資產負債表／基金收支表',r.diff===0?'已產出，平衡差額 0':'已產出，平衡差額 '+r.diff+' 待核對'],
  ['財產目錄（財產登記簿）',assets.length?'已登錄 '+assets.length+' 筆':'尚未登錄'],
  [roc+'年度工作報告',doc.report?'已填':'待填'],
@@ -221,7 +221,7 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  ['會員大會會議紀錄',doc.meetingDate?'已產出（'+doc.meetingDate+'）':'待填大會日期'],
  ['監事會審核意見書',doc.supervisorDate?'已產出':'待填審核日期'],
  ['公文函',doc.letterNo?'已產出（'+doc.letterNo+'）':'待填發文字號'],
- ['現金出納表／附件二決算報告表','已產出'],
+ ['現金出納表／附件二決算報告表',tot(inc)>3000000?'現金出納表已產出；總收入逾300萬元，附件二不適用，須用附件一四表':'已產出'],
  ['12月鎖帳',book.closed&&book.closed.includes(y+'-12')?'已鎖帳':'尚未鎖帳']]
  return <article><div className="no-print"><h2>年度決算與預算（社會局會計報告）</h2>
  <p>依社會團體財務處理辦法第11、12條：會計年度終了後三個月內，連同當年度工作計畫、收支預算表，提經會員大會通過後報主管機關備查；會計報告含收支決算表、資產負債表、財產目錄、基金收支表。預算與財產登記簿存雲端帳本，會計或財務主管可維護。以下報表為正式會計格式，列印時每表一頁，編輯區不列印。</p>
@@ -291,7 +291,7 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <p style={{fontSize:'14pt',margin:'18px 0 4px'}}>說明:</p>
  <Table money="acct" fontPt={11} widths={['29%','21%','29%','21%']} cols={['本期收入','金額','本期支出','金額']} rows={(()=>{const d=inc.filter(n=>n.startsWith('4102-')||n.startsWith('奉獻／')),oi=inc.filter(n=>!d.includes(n));const L:[string,number|string][]=[['1.奉獻捐款收入',d.reduce((s,n)=>s+amt(n),0)],...oi.map(n=>[title(n),amt(n)] as [string,number]),['合計',tot(inc)]];const R:[string,number|string][]=[['1.人事費用',['5400-A','5400-B','5401-A'].reduce((s,n)=>s+amt(n),0)],['2.經費支出',''],...out.filter(n=>!['5400-A','5400-B','5401-A','6120','6570'].includes(n)).map(n=>['　'+title(n),amt(n)] as [string,number]),['3.捐贈支出',amt('6120')],['4.提撥基金',amt('6570')],['合計',tot(out)]];return Array.from({length:Math.max(L.length,R.length)},(_,i)=>[L[i]?.[0]||'',L[i]?.[1]??'',R[i]?.[0]||'',R[i]?.[1]??''])})()}/>
  <p style={{fontSize:'11pt'}}>*現金餘額不含基金；銀行帳戶明細：{cashRows.map(v=>v[0]+' 年初 '+Number(v[1]).toLocaleString()+'、收入 '+Number(v[2]).toLocaleString()+'、支出 '+Number(v[3]).toLocaleString()+'、年末 '+Number(v[4]).toLocaleString()).join('；')}。</p></Sheet>
- <Sheet org={org} title="決算報告表（附件二）" period={'中華民國'+roc+'年度'}><p style={{fontSize:'11pt'}}>年度總收入新臺幣300萬元以下適用。</p><Table grid money="dollar" widths={['60%','40%']} cols={['項目','金額']} rows={[['總收入',tot(inc)],['總支出',tot(out)],['本期餘絀',tot(inc)-tot(out)],['資產總額（'+roc+'年12月31日）',r.assets]]}/>
+ <Sheet org={org} title="決算報告表（附件二）" period={'中華民國'+roc+'年度'}><p style={{fontSize:'11pt'}}>{tot(inc)>3000000?'本年度總收入逾300萬元，附件二不適用，請改用附件一收支決算表、資產負債表、財產目錄、基金收支表送件，本表僅供內部核對。':'年度總收入新臺幣300萬元以下適用。'}</p><Table grid money="dollar" widths={['60%','40%']} cols={['項目','金額']} rows={[['總收入',tot(inc)],['總支出',tot(out)],['本期餘絀',tot(inc)-tot(out)],['資產總額（'+roc+'年12月31日）',r.assets]]}/>
  <div style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:14,fontSize:'11pt',marginTop:30}}><span>製表：＿＿＿＿</span><span>會計：{profile.accountant||'＿＿＿＿'}</span><span>秘書長或總幹事：{profile.secretary||'＿＿＿＿'}</span><span>團體負責人：{profile.chair||'＿＿＿＿'}</span></div></Sheet>
  <button onClick={()=>window.print()}>列印社會局送件包</button></article>
 }

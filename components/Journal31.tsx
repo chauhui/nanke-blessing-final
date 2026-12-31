@@ -1,9 +1,121 @@
 import {readBank} from './Work32'
 import {useState} from 'react'
 import {codes,group,journalLines,ledger,matchBank,title,validLines,sum,type Line,type Bank} from '@/lib/ledger31'
-import {Table,Sheet,DocSheet} from './BookTools'
+import {Table,Sheet,DocSheet,type RowCell} from './BookTools'
 import s from '@/styles/Books.module.css'
 type Result=ReturnType<typeof ledger>
+// Standard formats per 114年度報表 (基金收支表/現金出納表/資產負債表/收支餘絀表/收支決算表)
+const disp:Record<string,string>={'4102-A':'奉獻捐款收入-十一','4102-B':'奉獻捐款收入-主日','4102-C':'奉獻捐款收入-慈惠關懷','4102-D':'奉獻捐款收入-指定特別','4102-E':'奉獻捐款收入-其他','5400-A':'薪資支出-A','5400-B':'薪資支出-B','5401-A':'薪資支出-B','5506-A':'租金支出-A','5508-A':'文具用品-A','5514-A':'郵電費-A','5522':'保險費','5536':'雜項購置','5536-A':'雜項購置-A','5538-A':'訓練費-A','5538-E':'訓練費-E','5545-A':'勞務費-A','5550-A':'交通費-A','5550-B':'交通費-A.B','5620-A':'其他費用-A','5620-B':'其他費用-B','6120':'捐贈','6570':'提撥基金','7040':'利息收入'}
+const itemName=(k:string)=>'　'+(codes[k]&&disp[k]?k+' '+disp[k]:title(k))
+type Amt=(k:string)=>number
+export function surplusRows(get:Amt,keys:string[]):RowCell[][]{
+ const has=(k:string)=>keys.includes(k)
+ const grp=(test:(k:string)=>boolean,fixed:string[])=>[...fixed,...keys.filter(k=>test(k)&&!fixed.includes(k)).sort()]
+ const donate=grp(k=>k.startsWith('4102-')||k.startsWith('奉獻／'),['4102-A','4102-B','4102-C','4102-D','4102-E'])
+ const personnel=grp(k=>/^540[01]-/.test(k),['5400-A','5400-B'])
+ const external=grp(k=>k==='6120'||k==='6570',['6120','6570'])
+ const office=grp(k=>group(k)==='支出'&&!/^540[01]-/.test(k)&&k!=='6120'&&k!=='6570',['5506-A','5508-A','5514-A','5522','5536-A','5538-A','5538-E','5545-A','5550-A','5550-B','5620-A','5620-B'])
+ const otherInc=grp(k=>group(k)==='收入'&&!k.startsWith('4102-')&&!k.startsWith('奉獻／'),['7040'])
+ const sum=(a:string[])=>a.reduce((s,k)=>s+get(k),0)
+ const dNet=sum(donate),pTot=sum(personnel),oTot=sum(office),cost=pTot+oTot,eTot=sum(external),iTot=sum(otherInc),net=dNet-cost-eTot+iTot
+ const pct=(n:number)=>({v:dNet?n/dNet:0,pct:true,a:'right' as const})
+ const items=(a:string[]):RowCell[][]=>a.map((k,i)=>[{v:itemName(k),bb:i===a.length-1?'thin' as const:undefined},{v:get(k)||'',bb:i===a.length-1?'thin' as const:undefined},'','',''])
+ return [
+ ['奉獻捐款收入','','','',''],...items(donate),
+ [{v:'奉獻捐款收入淨額',b:true},'','',{v:dNet},''],
+ ['','','',{v:dNet?1:0,pct:true,a:'right'},''],
+ ['協會經費支出成本','','','',''],['人事費用','','','',''],...items(personnel),
+ ['人事費用總額','',pTot,'',''],
+ ['經費支出費用','','','',''],...items(office),
+ ['經費支出費用小計','',oTot,'',''],
+ [{v:'協會人事及經費支出總成本',b:true},'',cost,'',''],
+ [{v:'人事及經費支出成本',b:true},'','',{v:cost,b:true},''],
+ ['成本率','','',pct(cost),''],
+ ['人事及經費支出毛利(或毛損)','','',dNet-cost,''],
+ ['毛利率','','',pct(dNet-cost),''],
+ ['協會對外及基金費用','','','',''],...items(external),
+ [{v:'協會對外及基金費用總額',b:true},'',eTot,{v:eTot,b:true},''],
+ ['費用率','','',pct(eTot),''],
+ [{v:'含協會對外及基金費用利益(或損失)',b:true},'','',dNet-cost-eTot,''],
+ ['含協會對外及基金費用利益率','','',pct(dNet-cost-eTot),''],
+ ['協會對外收益','','','',''],...items(otherInc),
+ [{v:'協會對外收益總額',b:true},'','',{v:iTot,b:true},''],
+ [{v:'本期餘絀',b:true,bt:true,bb:'double'},'',{v:'',bt:true,bb:'double'},{v:net,b:true,bt:true,bb:'double'},{v:'',bt:true,bb:'double'}],
+ ['純益率','','',pct(net),'']]}
+export function balanceRows(bal:Record<string,number>,earned:number,periodNet:number):RowCell[][]{
+ const v=(k:string)=>bal[k]||0
+ const known=['1105','1110','1111','1210','1265','1500','2100','2145','2990','3110','3110A','3111','3533']
+ const extraA=Object.keys(bal).filter(k=>group(k)==='資產'&&!known.includes(k)).sort()
+ const extraL=Object.keys(bal).filter(k=>group(k)==='負債'&&!known.includes(k)).sort()
+ const extraF=Object.keys(bal).filter(k=>group(k)==='基金及淨值'&&!known.includes(k)).sort()
+ const assets=Object.keys(bal).filter(k=>group(k)==='資產').reduce((s,k)=>s+v(k),0)
+ const liab=Object.keys(bal).filter(k=>group(k)==='負債').reduce((s,k)=>s-v(k),0)
+ const funds=Object.keys(bal).filter(k=>group(k)==='基金及淨值'&&k!=='3533').reduce((s,k)=>s-v(k),0)
+ const curA=v('1105')+v('1110')+v('1111')+v('1210')+v('1265')+extraA.reduce((s,k)=>s+v(k),0)
+ const curL=-v('2100')-v('2145')+extraL.reduce((s,k)=>s-v(k),0)
+ const cat=(label:string,n:number):RowCell[]=>[{v:label,a:'center'},n]
+ const item=(label:string,n:number|''):RowCell[]=>[label,n]
+ const L:RowCell[][]=[cat('流動資產',curA),item('零用金',v('1105')||''),item('銀行存款-一般存款',v('1110')||''),item('銀行存款-建堂基金',v('1111')||''),item('應收收益',v('1210')||''),...extraA.map(k=>item(title(k),v(k))),item('暫付款',v('1265')||''),item('預付費用',''),
+ cat('固定資產',v('1500')),item('土地',''),item('房屋及設備',''),item('事務機械設備',''),item('儀器設備',''),item('交通運輸設備',''),item('雜費設備',''),
+ cat('其他資產',0),item('存出保證金',''),item('雜項資產',''),
+ [{v:'合計',a:'center'},assets]]
+ const R:RowCell[][]=[cat('流動負債',curL),item('短期借款',''),item('應付帳款',-v('2100')||''),item('應付費用',''),item('其他應付款',''),item('暫收款',-v('2145')||''),...extraL.map(k=>item(title(k),-v(k))),
+ cat('固定負債',0),item('長期借款',0),
+ cat('其他負債',-v('2990')),item('代收稅款',-v('2990')||''),
+ ['基金',{v:-v('3110'),b:true}],item('指定基金',-v('3110A')||''),[{v:'準備基金-孳息',a:'center'},-v('3111')],...extraF.map(k=>item(title(k),-v(k))),item('基金總額',funds),
+ [{v:'餘絀',a:'center'},''],item('累計餘絀',earned-periodNet),item('本期餘絀',periodNet),['餘絀總額',{v:earned,b:true}],
+ [{v:'合計',a:'center'},liab+funds+earned]]
+ return Array.from({length:Math.max(L.length,R.length)},(_,i)=>[...(L[i]||['','']),...(R[i]||['',''])])}
+export function settlementRows(get:Amt,bud:Amt,keys:string[]):RowCell[][]{
+ const S=(a:string[],f:Amt)=>a.reduce((s,k)=>s+f(k),0)
+ const donate=keys.filter(k=>k.startsWith('4102-')||k.startsWith('奉獻／'))
+ const otherInc=keys.filter(k=>group(k)==='收入'&&k!=='7040'&&!donate.includes(k))
+ const mapped=new Set(['5400-A','5400-B','5401-A','5545-A','5508-A','5514-A','5536','5536-A','5506-A','5620-B','5538-A','5538-E','5620-A','5550-A','5550-B','5522','6120','6570'])
+ const extra=keys.filter(k=>group(k)==='支出'&&!mapped.has(k)).sort()
+ const row=(kuan:string,xiang:string,mu:string,name:string,a:string[],note=''):RowCell[]=>{
+  const x=S(a,get),y=S(a,bud)
+  return [kuan,xiang,mu,name,x,y,Math.max(x-y,0),Math.max(y-x,0),note]}
+ const incKeys=keys.filter(k=>group(k)==='收入'),outKeys=keys.filter(k=>group(k)==='支出')
+ const inc=S(incKeys,get),incB=S(incKeys,bud),out=S(outKeys,get),outB=S(outKeys,bud)
+ return [
+ row('1','','','本會經費收入',incKeys),
+ row('','1','','個人入會費',[],'個人奉獻捐款取代會費'),
+ row('','2','','奉獻捐款常年會費',[],'個人奉獻捐款取代常年會費'),
+ row('','3','','團體入會費',[]),
+ row('','4','','團體常年會費',[]),
+ row('','5','','奉獻捐款',donate,'個人會員奉獻捐款國內福音會務推展'),
+ row('','6','','政府補助收入',[]),
+ row('','7','','利息收入',['7040']),
+ row('','8','','其他收入',otherInc),
+ row('2','','','本會經費支出',outKeys),
+ row('','1','','人事費',['5400-A','5400-B','5401-A','5545-A']),
+ row('','','1','薪資支出',['5400-A']),
+ row('','','2','兼職人員車馬費',['5400-B','5401-A']),
+ row('','','3','其他人事費-勞務費',['5545-A']),
+ row('','2','','辦公費',['5508-A','5514-A','5536','5536-A']),
+ row('','','1','文具.印刷費',['5508-A']),
+ row('','','2','書報雜誌',[]),
+ row('','','3','郵電費',['5514-A']),
+ row('','','4','大樓管理費',[]),
+ row('','','5','雜項購置',['5536','5536-A']),
+ row('','','6','其他辦公費',[]),
+ row('','3','','業務費',['5506-A','5620-B','5538-A','5538-E','5620-A','5550-A','5550-B','5522']),
+ row('','','1','租金支出',['5506-A']),
+ row('','','2','業務推展費',['5620-B']),
+ row('','','3','訓練費',['5538-A','5538-E']),
+ row('','','4','聯誼活動費',['5620-A']),
+ row('','','5','交通車馬費',['5550-A','5550-B']),
+ row('','','6','會刊(訊)編印費',[]),
+ row('','','7','其他業務費',['5522']),
+ row('','','8','獎學金',[]),
+ row('','4','','購置費',[]),
+ row('','5','','捐助費',['6120']),
+ row('','6','','雜費支出',extra),
+ ...extra.map((k,i)=>row('','',String(i+1),title(k),[k])),
+ row('','7','','預備金',[]),
+ row('','8','','提撥基金',['6570'],'依收入總額提列20%以下做為準備基金'),
+ [{v:'合計',a:'center'},'','','本期結餘',inc-out,incB-outB,Math.max((inc-out)-(incB-outB),0),Math.max((incB-outB)-(inc-out),0),'']]}
+
 export function Split({items,onChange}:{items:Line[],onChange:(a:Line[])=>void}){
  const values:Line[]=items.length?items:[['',0],['',0]]
  const edit=(i:number,row:Line)=>onChange(values.map((v,j)=>j===i?row:v))
@@ -48,11 +160,13 @@ export function Reports({r,org,period}:{r:Result,org?:string,period?:string}){
  let bal=r.opening[selected]||0
  const movements=r.details.filter(x=>x.account===selected).map(t=>[t.date,t.note,Math.max(0,t.amount),Math.max(0,-t.amount),bal+=t.amount])
  const total=r.details.reduce((a,t)=>a+Math.max(t.amount,0),0)
- return <><Sheet org={org} title="日記帳" period={period}><Table cols={['日期','摘要','科目','借方','貸方']} rows={[...r.details.map(t=>[t.date,t.note,title(t.account),Math.max(t.amount,0),Math.max(-t.amount,0)]),['合計','','',total,total]]}/></Sheet>
+ const flowKeys=Object.keys(r.flow).filter(n=>['收入','支出'].includes(group(n)))
+ const get=(n:string)=>(r.flow[n]||0)*(group(n)==='收入'?-1:1)
+ return <><Sheet org={org} title="日記帳" period={period}><Table grid money="acct" fontPt={11} widths={['14%','34%','26%','13%','13%']} cols={['日期','摘要','科目','借方','貸方']} rows={[...r.details.map(t=>[t.date,t.note,title(t.account),Math.max(t.amount,0),Math.max(-t.amount,0)]),[{v:'合計',a:'center'},'','',total,total]]}/></Sheet>
  <div className="no-print"><label>總分類帳科目<select aria-label="科目" value={selected} onChange={v=>pick(v.target.value)}>{names.map(n=><option key={n} value={n}>{title(n)}</option>)}</select></label></div>
- <Sheet org={org} title="總分類帳" period={period}><p style={{fontSize:'11pt'}}>科目：{title(selected)}　月初餘額 {(r.opening[selected]||0).toLocaleString()} 元（正數為借餘，負數為貸餘）</p><Table cols={['異動日期','摘要','借','貸','餘額']} rows={[...movements,['期末餘額','','','',bal]]}/></Sheet>
- <Sheet org={org} title="收支餘絀表" period={period} sign><Table cols={['會計項目','金額','小計','總計']} rows={[['收入','','',''],...names.filter(n=>group(n)==='收入').map(n=>['　'+title(n),(r.flow[n]||0)*-1,'','']),['收入合計','','',r.inc],['支出','','',''],...names.filter(n=>group(n)==='支出').map(n=>['　'+title(n),r.flow[n]||0,'','']),['支出合計','','',r.out],['本期餘絀','','',r.inc-r.out]]}/></Sheet>
- <Sheet org={org} title="資產負債表" period={period} sign><Table cols={['類別','會計項目','金額','總計']} rows={[...names.filter(n=>group(n)==='資產').map(n=>['資產','　'+title(n),r.bal[n],'']),['合計','資產總計','',r.assets],...names.filter(n=>group(n)==='負債').map(n=>['負債','　'+title(n),-r.bal[n],'']),['合計','負債總計','',r.liability],...names.filter(n=>!['收入','支出','資產','負債'].includes(group(n))).map(n=>[group(n),'　'+title(n),-r.bal[n],'']),['累計','未結轉餘絀','',r.earned],['合計','負債、基金暨餘絀總計','',r.liability+r.funds+r.earned],['檢核','平衡差額','',r.diff]]}/></Sheet></>
+ <Sheet org={org} title="總分類帳" period={period}><p style={{fontSize:'11pt'}}>科目：{title(selected)}　月初餘額 {(r.opening[selected]||0).toLocaleString()} 元（正數為借餘，負數為貸餘）</p><Table grid money="acct" fontPt={11} widths={['16%','40%','15%','15%','14%']} cols={['異動日期','摘要','借','貸','餘額']} rows={[...movements,[{v:'期末餘額',a:'center'},'','','',bal]]}/></Sheet>
+ <Sheet org={org} title="收支餘絀表" period={period} sign variant="surplus"><Table money="acct" fontPt={9} widths={['40%','15%','15%','15%','15%']} cols={['會計項目','金額','小計','總計','同業標準率']} rows={surplusRows(get,flowKeys)}/></Sheet>
+ <Sheet org={org} title="資產負債表" period={period} sign><Table grid money="dollar" widths={['29%','21%','29%','21%']} cols={['資產','金額','負債、基金暨餘絀','金額']} head={[[{label:'資產',span:2},{label:'負債     基金      暨      餘絀',span:2}],[{label:'科目'},{label:'金額'},{label:'科目'},{label:'金額'}]]} rows={balanceRows(r.bal,r.earned,r.inc-r.out)}/></Sheet></>
 }
 type AssetRow={id:string,no:string,code:string,name:string,date:string,unit:string,qty:number,cost:number,depYear:number,depAcc:number,place:string,note:string}
 export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)=>void,canEdit:boolean}){
@@ -77,7 +191,6 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  const tot=(a:string[])=>a.reduce((s,n)=>s+amt(n),0)
  const bud=(n:string)=>budget[n]||0
  const budTot=(a:string[])=>a.reduce((s,n)=>s+bud(n),0)
- const row=(n:string)=>[title(n),amt(n),bud(n),Math.max(amt(n)-bud(n),0),Math.max(bud(n)-amt(n),0)]
  const roc=Number(y)-1911
  const fund=(k:string)=>-(r.bal[k]||0)
  const fundFlow=(k:string)=>-(flow[k]||0)
@@ -114,9 +227,10 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <div className="no-print"><h3>預算填寫（{roc}年度）</h3><p>逐科填預算數後按儲存，決算表增減比較共用同一份預算。</p>
  {canEdit?<>{allNames.map(n=><label key={n}>{title(n)} 預算數<input type="number" min="0" value={bud(n)||''} onChange={e=>setBudget({...budget,[n]:Math.max(0,Number(e.target.value)||0)})}/></label>)}
  <button disabled={!budgetDirty} onClick={()=>run('budget',{y,values:budget})}>儲存{roc}年度預算{budgetDirty?'（未儲存）':''}</button></>:<p>預算由會計或財務主管維護，本面板僅供查閱。</p>}</div>
- <Sheet org={org} title="收支預算表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table cols={['會計項目','金額','小計','總計']} rows={[['收入','','',''],...inc.map(n=>['　'+title(n),bud(n),'','']),['收入合計','','',budTot(inc)],['支出','','',''],...out.map(n=>['　'+title(n),bud(n),'','']),['支出合計','','',budTot(out)],['預計餘絀','','',budTot(inc)-budTot(out)]]}/></Sheet>
- <Sheet org={org} title="收支決算表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table cols={['會計項目','決算數','預算數','增加','減少']} rows={[['收入','','','',''],...inc.filter(n=>amt(n)||bud(n)).map(row),['收入合計',tot(inc),budTot(inc),'',''],['支出','','','',''],...out.filter(n=>amt(n)||bud(n)).map(row),['支出合計',tot(out),budTot(out),'',''],['本期餘絀',tot(inc)-tot(out),budTot(inc)-budTot(out),'','']]}/></Sheet>
- <Sheet org={org} title="資產負債表" period={'中華民國'+roc+'年12月31日'} sign>{(()=>{const L=[...Object.keys(r.bal).sort().filter(n=>group(n)==='資產').map(n=>['　'+title(n),r.bal[n]]),['資產總計',r.assets]];const R=[...Object.keys(r.bal).sort().filter(n=>group(n)==='負債').map(n=>['　'+title(n),-r.bal[n]]),['負債總計',r.liability],...Object.keys(r.bal).sort().filter(n=>!['收入','支出','資產','負債'].includes(group(n))).map(n=>['　'+title(n),-r.bal[n]]),['未結轉餘絀',r.earned],['負債、基金暨餘絀總計',r.liability+r.funds+r.earned],['平衡差額（檢核）',r.diff]];const rows=Array.from({length:Math.max(L.length,R.length)},(_,i)=>[L[i]?.[0]||'',L[i]?.[1]??'',R[i]?.[0]||'',R[i]?.[1]??'']);return <Table cols={['資產','金額','負債、基金暨餘絀','金額']} rows={rows}/>})()}</Sheet>
+ <Sheet org={org} title="收支預算表" period={roc+'年1月1日 至 '+roc+'年12月31日'} sign variant="surplus"><Table money="acct" fontPt={9} widths={['40%','15%','15%','15%','15%']} cols={['會計項目','金額','小計','總計','同業標準率']} rows={surplusRows(bud,allNames)}/></Sheet>
+ <Sheet org={org} title="收支決算表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign variant="settlement"><Table grid money="dollar" widths={['4%','4%','4%','19%','13%','13%','12%','12%','19%']} cols={['款','項','目','名稱','決算','預算','增加','減少','說明']} head={[[{label:'科目',span:4},{label:'決算',rowSpan:2},{label:'預算',rowSpan:2},{label:'本年度決算與預算比較數',span:2},{label:'說明',rowSpan:2}],[{label:'款'},{label:'項'},{label:'目'},{label:'名稱'},{label:'增加'},{label:'減少'}]]} rows={settlementRows(amt,bud,allNames)}/></Sheet>
+ <Sheet org={org} title="資產負債表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table grid money="dollar" widths={['29%','21%','29%','21%']} cols={['資產','金額','負債、基金暨餘絀','金額']} head={[[{label:'資產',span:2},{label:'負債     基金      暨      餘絀',span:2}],[{label:'科目'},{label:'金額'},{label:'科目'},{label:'金額'}]]} rows={balanceRows(r.bal,r.earned,tot(inc)-tot(out))}/></Sheet>
+ <Sheet org={org} title="收支餘絀表" period={roc+'年1月1日 至 '+roc+'年12月31日'} sign variant="surplus"><Table money="acct" fontPt={9} widths={['40%','15%','15%','15%','15%']} cols={['會計項目','金額','小計','總計','同業標準率']} rows={surplusRows(amt,allNames)}/></Sheet>
  <div className="no-print"><h3>財產登記簿維護</h3><p>逐筆維護：編號不可重複，折舊由會計依耐用年限填列本年與累計數，系統不自動提列。</p>
  {canEdit?<>{assets.map((a,i)=><div className={s.grid} key={a.id}>
  <label>財產編號<input value={a.no} onChange={e=>editAsset(i,{no:e.target.value})}/></label>
@@ -132,9 +246,9 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <label>說明<input value={a.note} onChange={e=>editAsset(i,{note:e.target.value})}/></label>
  <button onClick={()=>setAssets(assets.filter((_,j)=>j!==i))}>刪除此筆</button></div>)}
  <button onClick={()=>setAssets([...assets,{id:'a'+Date.now(),no:'P'+String(assets.length+1).padStart(3,'0'),code:'1500',name:'',date:'',unit:'件',qty:1,cost:0,depYear:0,depAcc:0,place:'',note:''}])}>新增財產</button>　<button disabled={!assetsDirty} onClick={()=>run('assets',{assets})}>儲存財產登記簿{assetsDirty?'（未儲存）':''}</button></>:<p>財產登記簿由會計或財務主管維護，本面板僅供查閱。</p>}</div>
- <Sheet org={org} title="財產目錄" period={'中華民國'+roc+'年12月31日'} sign><Table small cols={['財產編號','會計科目','財產名稱','購置日期','單位','數量','原值','折舊（本年）','折舊（累計）','淨值','存放地點','說明']} rows={[...assets.map(a=>[a.no,a.code,a.name,a.date,a.unit,a.qty,a.cost,a.depYear,a.depAcc,net(a),a.place,a.note]),['合計','','','','','',assets.reduce((s,a)=>s+a.cost,0),assets.reduce((s,a)=>s+a.depYear,0),assets.reduce((s,a)=>s+a.depAcc,0),assetNet,'','']]}/>
+ <Sheet org={org} title="財產目錄" period={'中華民國'+roc+'年12月31日'} sign><Table grid money="acct" fontPt={10} cols={['財產編號','會計科目','財產名稱','購置日期','單位','數量','原值','折舊（本年）','折舊（累計）','淨值','存放地點','說明']} rows={[...assets.map(a=>[a.no,a.code,a.name,a.date,a.unit,a.qty,a.cost,a.depYear,a.depAcc,net(a),a.place,a.note]),['合計','','','','','',assets.reduce((s,a)=>s+a.cost,0),assets.reduce((s,a)=>s+a.depYear,0),assets.reduce((s,a)=>s+a.depAcc,0),assetNet,'','']]}/>
  <p style={{fontSize:'11pt'}}>財產淨值合計 {assetNet.toLocaleString()} 元；資產負債表固定資產（1500）帳面 {(r.bal['1500']||0).toLocaleString()} 元；差額 {(assetNet-(r.bal['1500']||0)).toLocaleString()} 元{assetNet===(r.bal['1500']||0)?'，兩者一致。':'，請核對登記簿與帳面是否一致。'}</p></Sheet>
- <Sheet org={org} title="基金收支表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table cols={['收入','金額','支出','金額']} rows={[['歷年累存',fund('3110')+fund('3110A')+fund('3111')-fundFlow('3110')-fundFlow('3110A')-fundFlow('3111'),'支付退職金',''],['本年度提撥及孳息',fundFlow('3110')+fundFlow('3110A')+fundFlow('3111'),'支付退休金',''],['','','存入專戶',''],['合計',fund('3110')+fund('3110A')+fund('3111'),'結餘',fund('3110')+fund('3110A')+fund('3111')]]}/><p style={{fontSize:'11pt'}}>3110 基金 {fund('3110').toLocaleString()} 元；3110A 指定基金 {fund('3110A').toLocaleString()} 元；3111 準備基金孳息 {fund('3111').toLocaleString()} 元。動支基金應註明理事會通過屆次。</p></Sheet>
+ <Sheet org={org} title="基金收支表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table grid money="acct" widths={['29%','21%','29%','21%']} cols={['收入','金額','支出','金額']} head={[[{label:'',span:2},{label:'支出',span:2}],[{label:'科目名稱'},{label:'金額'},{label:'科目名稱'},{label:'金額'}]]} rows={[['準備基金',fund('3110')+fund('3110A'),'準備基金',''],['　歷年累存',fund('3110')+fund('3110A')+fund('3111')-fundFlow('3110')-fundFlow('3110A')-fundFlow('3111'),'支付退職金',''],['　本年度利息收入',fundFlow('3111'),'支付退休金',''],['　本年度其他收入','','',''],['　本年度提撥',fundFlow('3110')+fundFlow('3110A')||'',{v:'存入專戶',span:2,a:'right'}],['','','結餘',{v:fund('3110')+fund('3110A')+fund('3111'),b:true}]]}/><p style={{fontSize:'12pt'}}>說明：結餘 {fund('3110')+fund('3110A')+fund('3111')=== (r.bal['1111']||0)?'與銀行存款-建堂基金相符':'與銀行存款-建堂基金 '+(r.bal['1111']||0).toLocaleString()+' 元不一致，請核對'}；3110 基金 {fund('3110').toLocaleString()} 元、3110A 指定基金 {fund('3110A').toLocaleString()} 元、3111 準備基金孳息 {fund('3111').toLocaleString()} 元。動支基金應註明理事會通過屆次。</p></Sheet>
  <div className="no-print"><h3>社會局送件包</h3>
  <p>一次產出送主管機關備查的整套文件：公文函、會員大會會議紀錄、監事會審核意見書、工作報告、工作計畫、現金出納表、附件二簡化決算報告表，連同上方預算表與決算四表。先填團體資料與本年度文件，按儲存後列印送件包，簽章用印後送件。</p>
  {canEdit?<>
@@ -167,8 +281,11 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <p style={{marginTop:36}}>常務監事：＿＿＿＿　監事：＿＿＿＿　監事：＿＿＿＿</p></DocSheet>
  <DocSheet org={org} title={roc+'年度工作報告'}><div style={{whiteSpace:'pre-wrap'}}>{doc.report||'（尚未填寫）'}</div></DocSheet>
  <DocSheet org={org} title={(roc+1)+'年度工作計畫'}><div style={{whiteSpace:'pre-wrap'}}>{doc.plan||'（尚未填寫）'}</div></DocSheet>
- <Sheet org={org} title="現金出納表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign>{(()=>{const open=cashRows.reduce((a,v)=>a+Number(v[1]),0),inn=cashRows.reduce((a,v)=>a+Number(v[2]),0),out=cashRows.reduce((a,v)=>a+Number(v[3]),0),close=cashRows.reduce((a,v)=>a+Number(v[4]),0);return <><Table cols={['收入之部','金額','支出之部','金額']} rows={[['上期結存',open,'本期支出',out],['本期收入',inn,'本期結存',close],['合計',open+inn,'合計',out+close]]}/><p style={{fontSize:'11pt'}}>明細：{cashRows.map(v=>v[0]+' 年初 '+Number(v[1]).toLocaleString()+'、收入 '+Number(v[2]).toLocaleString()+'、支出 '+Number(v[3]).toLocaleString()+'、年末 '+Number(v[4]).toLocaleString()).join('；')}。</p></>})()}</Sheet>
- <Sheet org={org} title="決算報告表（附件二）" period={'中華民國'+roc+'年度'}><p style={{fontSize:'11pt'}}>年度總收入新臺幣300萬元以下適用。</p><Table cols={['項目','金額']} rows={[['總收入',tot(inc)],['總支出',tot(out)],['本期餘絀',tot(inc)-tot(out)],['資產總額（'+roc+'年12月31日）',r.assets]]}/>
+ <Sheet org={org} title="現金出納表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table grid money="acct" widths={['29%','21%','29%','21%']} cols={['收入之部','金額','支出之部','金額']} head={[[{label:'收入之部',span:2},{label:'支出之部',span:2}],[{label:'科目名稱'},{label:'金額'},{label:'科目名稱'},{label:'金額'}]]} rows={[[{v:'上期結存',a:'center'},'',{v:'本期支出',a:'center'},tot(out)],[{v:'本期收入',a:'center'},tot(inc),{v:'本期結存',a:'center'},{v:tot(inc)-tot(out),b:true}],[{v:'合計',a:'center'},tot(inc),{v:'合計',a:'center'},tot(inc)]]}/>
+ <p style={{fontSize:'14pt',margin:'18px 0 4px'}}>說明:</p>
+ <Table money="acct" fontPt={11} widths={['29%','21%','29%','21%']} cols={['本期收入','金額','本期支出','金額']} rows={(()=>{const d=inc.filter(n=>n.startsWith('4102-')||n.startsWith('奉獻／')),oi=inc.filter(n=>!d.includes(n));const L:[string,number|string][]=[['1.奉獻捐款收入',d.reduce((s,n)=>s+amt(n),0)],...oi.map(n=>[title(n),amt(n)] as [string,number]),['合計',tot(inc)]];const R:[string,number|string][]=[['1.人事費用',['5400-A','5400-B','5401-A'].reduce((s,n)=>s+amt(n),0)],['2.經費支出',''],...out.filter(n=>!['5400-A','5400-B','5401-A','6120','6570'].includes(n)).map(n=>['　'+title(n),amt(n)] as [string,number]),['3.捐贈支出',amt('6120')],['4.提撥基金',amt('6570')],['合計',tot(out)]];return Array.from({length:Math.max(L.length,R.length)},(_,i)=>[L[i]?.[0]||'',L[i]?.[1]??'',R[i]?.[0]||'',R[i]?.[1]??''])})()}/>
+ <p style={{fontSize:'11pt'}}>*現金餘額不含基金；銀行帳戶明細：{cashRows.map(v=>v[0]+' 年初 '+Number(v[1]).toLocaleString()+'、收入 '+Number(v[2]).toLocaleString()+'、支出 '+Number(v[3]).toLocaleString()+'、年末 '+Number(v[4]).toLocaleString()).join('；')}。</p></Sheet>
+ <Sheet org={org} title="決算報告表（附件二）" period={'中華民國'+roc+'年度'}><p style={{fontSize:'11pt'}}>年度總收入新臺幣300萬元以下適用。</p><Table grid money="dollar" widths={['60%','40%']} cols={['項目','金額']} rows={[['總收入',tot(inc)],['總支出',tot(out)],['本期餘絀',tot(inc)-tot(out)],['資產總額（'+roc+'年12月31日）',r.assets]]}/>
  <div style={{display:'flex',justifyContent:'space-between',flexWrap:'wrap',gap:14,fontSize:'11pt',marginTop:30}}><span>製表：＿＿＿＿</span><span>會計：{profile.accountant||'＿＿＿＿'}</span><span>秘書長或總幹事：{profile.secretary||'＿＿＿＿'}</span><span>團體負責人：{profile.chair||'＿＿＿＿'}</span></div></Sheet>
  <button onClick={()=>window.print()}>列印社會局送件包</button></article>
 }

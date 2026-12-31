@@ -175,8 +175,10 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  const [y,setY]=useState<string>(String(nowY))
  const [org,setOrg]=useState<string>(()=>book.org||(typeof window==='undefined'?'':localStorage.getItem('nk-org')||'')||'台南市南科美善福音協會')
  const serverBudget:Record<string,number>=(book.budgets&&book.budgets[y])||{}
+ const serverBudgetNext:Record<string,number>=(book.budgets&&book.budgets[String(Number(y)+1)])||{}
  const localBudget=(v:string):Record<string,number>=>{try{return typeof window==='undefined'?{}:JSON.parse(localStorage.getItem('nk-budget-'+v)||'{}')}catch{return{}}}
  const [budget,setBudget]=useState<Record<string,number>>(()=>Object.keys(serverBudget).length?serverBudget:localBudget(y))
+ const [budgetNext,setBudgetNext]=useState<Record<string,number>>(()=>Object.keys(serverBudgetNext).length?serverBudgetNext:localBudget(String(Number(y)+1)))
  const [assets,setAssets]=useState<AssetRow[]>(()=>Array.isArray(book.assets)?book.assets:[])
  const [profile,setProfile]=useState<any>({taxId:'89063040',address:'台南市善化區小新里小新營56-65號',contact:'吳俊男',authority:'臺南市政府社會局',...(book.profile||{})})
  const [doc,setDoc]=useState<Record<string,string>>(()=>((book.docs||{})[y])||{})
@@ -185,15 +187,16 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  for(const e of book.rows.filter((z:any)=>z.status==='已入帳'&&z.date.startsWith(y)))for(const [k,n] of journalLines(e))flow[k]=(flow[k]||0)+n
  const flowNames=Object.keys(flow).sort()
  const subjectNames=Object.keys(codes).filter(n=>['收入','支出'].includes(group(n))).sort()
- const allNames=[...new Set<string>([...subjectNames,...flowNames,...Object.keys(budget)])].sort()
+ const allNames=[...new Set<string>([...subjectNames,...flowNames,...Object.keys(budget),...Object.keys(budgetNext)])].sort()
  const inc=allNames.filter(n=>group(n)==='收入'),out=allNames.filter(n=>group(n)==='支出')
  const amt=(n:string)=>(flow[n]||0)*(group(n)==='收入'?-1:1)
  const tot=(a:string[])=>a.reduce((s,n)=>s+amt(n),0)
  const bud=(n:string)=>budget[n]||0
- const budTot=(a:string[])=>a.reduce((s,n)=>s+bud(n),0)
+ const budNext=(n:string)=>budgetNext[n]||0
  const roc=Number(y)-1911
  const fund=(k:string)=>-(r.bal[k]||0)
  const fundFlow=(k:string)=>-(flow[k]||0)
+ const budgetNextDirty=JSON.stringify(Object.fromEntries(Object.entries(budgetNext).filter(([,v])=>v>0)))!==JSON.stringify(serverBudgetNext)
  const budgetDirty=JSON.stringify(Object.fromEntries(Object.entries(budget).filter(([,v])=>v>0)))!==JSON.stringify(serverBudget)
  const assetsDirty=JSON.stringify(assets)!==JSON.stringify(Array.isArray(book.assets)?book.assets:[])
  const net=(a:AssetRow)=>a.cost-a.depAcc
@@ -210,7 +213,7 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  const checklist:[string,string][]=[
  ['團體名稱與送件資料',org&&profile.chair?'已填':'待填'],
  [roc+'年度收支預算表（決算比較用）',Object.keys(serverBudget).length?'已儲存':'待儲存'],
- [(roc+1)+'年度收支預算表','選年度 '+(Number(y)+1)+' 填列儲存'],
+ [(roc+1)+'年度收支預算表',Object.keys(serverBudgetNext).length?'已儲存':'待填列儲存'],
  ['收支決算表／資產負債表／基金收支表',r.diff===0?'已產出，平衡差額 0':'已產出，平衡差額 '+r.diff+' 待核對'],
  ['財產目錄（財產登記簿）',assets.length?'已登錄 '+assets.length+' 筆':'尚未登錄'],
  [roc+'年度工作報告',doc.report?'已填':'待填'],
@@ -223,16 +226,19 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  return <article><div className="no-print"><h2>年度決算與預算（社會局會計報告）</h2>
  <p>依社會團體財務處理辦法第11、12條：會計年度終了後三個月內，連同當年度工作計畫、收支預算表，提經會員大會通過後報主管機關備查；會計報告含收支決算表、資產負債表、財產目錄、基金收支表。預算與財產登記簿存雲端帳本，會計或財務主管可維護。以下報表為正式會計格式，列印時每表一頁，編輯區不列印。</p>
  <label>團體名稱<input value={org} onChange={e=>{setOrg(e.target.value);localStorage.setItem('nk-org',e.target.value)}} onBlur={()=>{if(canEdit&&org.trim()&&org.trim()!==book.org)run('org',{org:org.trim()})}} placeholder="例如社團法人○○協會"/></label>
- <label>年度<select value={y} onChange={e=>{setY(e.target.value);const sv=(book.budgets&&book.budgets[e.target.value])||{};setBudget(Object.keys(sv).length?sv:localBudget(e.target.value));setDoc(((book.docs||{})[e.target.value])||{})}}>{years.map(v=><option key={v} value={v}>民國{Number(v)-1911}年（{v}）</option>)}</select></label></div>
- <div className="no-print"><h3>預算填寫（{roc}年度）</h3><p>逐科填預算數後按儲存，決算表增減比較共用同一份預算。</p>
- {canEdit?<>{allNames.map(n=><label key={n}>{title(n)} 預算數<input type="number" min="0" value={bud(n)||''} onChange={e=>setBudget({...budget,[n]:Math.max(0,Number(e.target.value)||0)})}/></label>)}
- <button disabled={!budgetDirty} onClick={()=>run('budget',{y,values:budget})}>儲存{roc}年度預算{budgetDirty?'（未儲存）':''}</button></>:<p>預算由會計或財務主管維護，本面板僅供查閱。</p>}</div>
- <Sheet org={org} title="收支預算表" period={roc+'年1月1日 至 '+roc+'年12月31日'} sign variant="surplus"><Table money="acct" fontPt={9} widths={['40%','15%','15%','15%','15%']} cols={['會計項目','金額','小計','總計','同業標準率']} rows={surplusRows(bud,allNames)}/></Sheet>
+ <label>年度<select value={y} onChange={e=>{setY(e.target.value);const sv=(book.budgets&&book.budgets[e.target.value])||{};setBudget(Object.keys(sv).length?sv:localBudget(e.target.value));const sv2=(book.budgets&&book.budgets[String(Number(e.target.value)+1)])||{};setBudgetNext(Object.keys(sv2).length?sv2:localBudget(String(Number(e.target.value)+1)));setDoc(((book.docs||{})[e.target.value])||{})}}>{years.map(v=><option key={v} value={v}>民國{Number(v)-1911}年（{v}）</option>)}</select></label></div>
+ <div className="no-print" style={{background:'#f3efe5',border:'1px solid #dfd9cd',borderRadius:12,padding:16,margin:'14px 0'}}><h3>填寫區：{roc+1}年度收支預算（送件預算表）</h3><p>預算表是下一年度的：{roc}年度決算送件時，附{roc+1}年度工作計畫與收支預算表。逐科填{roc+1}年度預算數後按儲存，下方預算表即時更新。{canEdit?'':'目前面板僅供查閱，欄位停用；請切換會計或財務主管面板填寫。'}</p>
+ <fieldset disabled={!canEdit} style={{border:'none',padding:0,margin:0}}>{allNames.map(n=><label key={n}>{title(n)} 預算數<input type="number" min="0" value={budNext(n)||''} onChange={e=>setBudgetNext({...budgetNext,[n]:Math.max(0,Number(e.target.value)||0)})}/></label>)}
+ <button disabled={!budgetNextDirty} onClick={()=>run('budget',{y:String(Number(y)+1),values:budgetNext})}>儲存{roc+1}年度預算{budgetNextDirty?'（未儲存）':''}</button></fieldset></div>
+ <Sheet org={org} title="收支預算表" period={(roc+1)+'年1月1日 至 '+(roc+1)+'年12月31日'} sign variant="surplus"><Table money="acct" fontPt={9} widths={['40%','15%','15%','15%','15%']} cols={['會計項目','金額','小計','總計','同業標準率']} rows={surplusRows(budNext,allNames)}/></Sheet>
+ <details className="no-print" style={{background:'#f3efe5',border:'1px solid #dfd9cd',borderRadius:12,padding:16,margin:'14px 0'}}><summary>填寫區：{roc}年度預算（決算表比較欄用）</summary><p>收支決算表的「預算」欄是{roc}年度當年預算，與上方{roc+1}年度預算表分開儲存。{canEdit?'':'目前面板僅供查閱，欄位停用。'}</p>
+ <fieldset disabled={!canEdit} style={{border:'none',padding:0,margin:0}}>{allNames.map(n=><label key={n}>{title(n)} 預算數<input type="number" min="0" value={bud(n)||''} onChange={e=>setBudget({...budget,[n]:Math.max(0,Number(e.target.value)||0)})}/></label>)}
+ <button disabled={!budgetDirty} onClick={()=>run('budget',{y,values:budget})}>儲存{roc}年度預算{budgetDirty?'（未儲存）':''}</button></fieldset></details>
  <Sheet org={org} title="收支決算表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign variant="settlement"><Table grid money="dollar" widths={['4%','4%','4%','19%','13%','13%','12%','12%','19%']} cols={['款','項','目','名稱','決算','預算','增加','減少','說明']} head={[[{label:'科目',span:4},{label:'決算',rowSpan:2},{label:'預算',rowSpan:2},{label:'本年度決算與預算比較數',span:2},{label:'說明',rowSpan:2}],[{label:'款'},{label:'項'},{label:'目'},{label:'名稱'},{label:'增加'},{label:'減少'}]]} rows={settlementRows(amt,bud,allNames)}/></Sheet>
  <Sheet org={org} title="資產負債表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table grid money="dollar" widths={['29%','21%','29%','21%']} cols={['資產','金額','負債、基金暨餘絀','金額']} head={[[{label:'資產',span:2},{label:'負債     基金      暨      餘絀',span:2}],[{label:'科目'},{label:'金額'},{label:'科目'},{label:'金額'}]]} rows={balanceRows(r.bal,r.earned,tot(inc)-tot(out))}/></Sheet>
  <Sheet org={org} title="收支餘絀表" period={roc+'年1月1日 至 '+roc+'年12月31日'} sign variant="surplus"><Table money="acct" fontPt={9} widths={['40%','15%','15%','15%','15%']} cols={['會計項目','金額','小計','總計','同業標準率']} rows={surplusRows(amt,allNames)}/></Sheet>
- <div className="no-print"><h3>財產登記簿維護</h3><p>逐筆維護：編號不可重複，折舊由會計依耐用年限填列本年與累計數，系統不自動提列。</p>
- {canEdit?<>{assets.map((a,i)=><div className={s.grid} key={a.id}>
+ <div className="no-print" style={{background:'#f3efe5',border:'1px solid #dfd9cd',borderRadius:12,padding:16,margin:'14px 0'}}><h3>填寫區：財產登記簿維護</h3><p>逐筆維護：編號不可重複，折舊由會計依耐用年限填列本年與累計數，系統不自動提列。{canEdit?'':'目前面板僅供查閱，欄位停用；請切換會計或財務主管面板填寫。'}</p>
+ <fieldset disabled={!canEdit} style={{border:'none',padding:0,margin:0}}>{assets.map((a,i)=><div className={s.grid} key={a.id}>
  <label>財產編號<input value={a.no} onChange={e=>editAsset(i,{no:e.target.value})}/></label>
  <label>會計科目<input value={a.code} onChange={e=>editAsset(i,{code:e.target.value})}/></label>
  <label>財產名稱<input value={a.name} placeholder="例如冷氣機" onChange={e=>editAsset(i,{name:e.target.value})}/></label>
@@ -245,13 +251,13 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <label>存放地點<input value={a.place} placeholder="例如會堂" onChange={e=>editAsset(i,{place:e.target.value})}/></label>
  <label>說明<input value={a.note} onChange={e=>editAsset(i,{note:e.target.value})}/></label>
  <button onClick={()=>setAssets(assets.filter((_,j)=>j!==i))}>刪除此筆</button></div>)}
- <button onClick={()=>setAssets([...assets,{id:'a'+Date.now(),no:'P'+String(assets.length+1).padStart(3,'0'),code:'1500',name:'',date:'',unit:'件',qty:1,cost:0,depYear:0,depAcc:0,place:'',note:''}])}>新增財產</button>　<button disabled={!assetsDirty} onClick={()=>run('assets',{assets})}>儲存財產登記簿{assetsDirty?'（未儲存）':''}</button></>:<p>財產登記簿由會計或財務主管維護，本面板僅供查閱。</p>}</div>
+ <button onClick={()=>setAssets([...assets,{id:'a'+Date.now(),no:'P'+String(assets.length+1).padStart(3,'0'),code:'1500',name:'',date:'',unit:'件',qty:1,cost:0,depYear:0,depAcc:0,place:'',note:''}])}>新增財產</button>　<button disabled={!assetsDirty} onClick={()=>run('assets',{assets})}>儲存財產登記簿{assetsDirty?'（未儲存）':''}</button></fieldset></div>
  <Sheet org={org} title="財產目錄" period={'中華民國'+roc+'年12月31日'} sign><Table grid money="acct" fontPt={10} cols={['財產編號','會計科目','財產名稱','購置日期','單位','數量','原值','折舊（本年）','折舊（累計）','淨值','存放地點','說明']} rows={[...assets.map(a=>[a.no,a.code,a.name,a.date,a.unit,a.qty,a.cost,a.depYear,a.depAcc,net(a),a.place,a.note]),['合計','','','','','',assets.reduce((s,a)=>s+a.cost,0),assets.reduce((s,a)=>s+a.depYear,0),assets.reduce((s,a)=>s+a.depAcc,0),assetNet,'','']]}/>
  <p style={{fontSize:'11pt'}}>財產淨值合計 {assetNet.toLocaleString()} 元；資產負債表固定資產（1500）帳面 {(r.bal['1500']||0).toLocaleString()} 元；差額 {(assetNet-(r.bal['1500']||0)).toLocaleString()} 元{assetNet===(r.bal['1500']||0)?'，兩者一致。':'，請核對登記簿與帳面是否一致。'}</p></Sheet>
  <Sheet org={org} title="基金收支表" period={'中華民國'+roc+'年1月1日至'+roc+'年12月31日'} sign><Table grid money="acct" widths={['29%','21%','29%','21%']} cols={['收入','金額','支出','金額']} head={[[{label:'',span:2},{label:'支出',span:2}],[{label:'科目名稱'},{label:'金額'},{label:'科目名稱'},{label:'金額'}]]} rows={[['準備基金',fund('3110')+fund('3110A'),'準備基金',''],['　歷年累存',fund('3110')+fund('3110A')+fund('3111')-fundFlow('3110')-fundFlow('3110A')-fundFlow('3111'),'支付退職金',''],['　本年度利息收入',fundFlow('3111'),'支付退休金',''],['　本年度其他收入','','',''],['　本年度提撥',fundFlow('3110')+fundFlow('3110A')||'',{v:'存入專戶',span:2,a:'right'}],['','','結餘',{v:fund('3110')+fund('3110A')+fund('3111'),b:true}]]}/><p style={{fontSize:'12pt'}}>說明：結餘 {fund('3110')+fund('3110A')+fund('3111')=== (r.bal['1111']||0)?'與銀行存款-建堂基金相符':'與銀行存款-建堂基金 '+(r.bal['1111']||0).toLocaleString()+' 元不一致，請核對'}；3110 基金 {fund('3110').toLocaleString()} 元、3110A 指定基金 {fund('3110A').toLocaleString()} 元、3111 準備基金孳息 {fund('3111').toLocaleString()} 元。動支基金應註明理事會通過屆次。</p></Sheet>
- <div className="no-print"><h3>社會局送件包</h3>
- <p>一次產出送主管機關備查的整套文件：公文函、會員大會會議紀錄、監事會審核意見書、工作報告、工作計畫、現金出納表、附件二簡化決算報告表，連同上方預算表與決算四表。先填團體資料與本年度文件，按儲存後列印送件包，簽章用印後送件。</p>
- {canEdit?<>
+ <div className="no-print" style={{background:'#f3efe5',border:'1px solid #dfd9cd',borderRadius:12,padding:16,margin:'14px 0'}}><h3>填寫區：社會局送件包</h3>
+ <p>一次產出送主管機關備查的整套文件：公文函、會員大會會議紀錄、監事會審核意見書、工作報告、工作計畫、現金出納表、附件二簡化決算報告表，連同上方預算表與決算四表。先填團體資料與本年度文件，按儲存後列印送件包，簽章用印後送件。{canEdit?'':'目前面板僅供查閱與列印，欄位停用；請切換會計或財務主管面板填寫。'}</p>
+ <fieldset disabled={!canEdit} style={{border:'none',padding:0,margin:0}}>
  <h4>團體送件資料</h4>
  {([['taxId','統一編號'],['address','會址'],['phone','電話'],['chair','理事長'],['secretary','秘書長或總幹事'],['accountant','會計'],['cashier','出納'],['authority','主管機關'],['contact','承辦人'],['email','電子郵件']] as [string,string][]).map(([k,label])=><label key={k}>{label}<input value={profile[k]||''} placeholder={k==='authority'?'例如臺南市政府社會局':''} onChange={e=>setProfile({...profile,[k]:e.target.value})}/></label>)}
  <button disabled={!profileDirty} onClick={()=>run('profile',{profile})}>儲存團體資料{profileDirty?'（未儲存）':''}</button>
@@ -261,7 +267,7 @@ export function Annual({book,run,canEdit}:{book:any,run:(op:string,extra:object)
  <label>{roc}年度工作報告<textarea rows={8} style={{width:'100%'}} value={doc.report||''} placeholder={'一、會務\n二、業務活動\n三、財務概況'} onChange={e=>setDoc({...doc,report:e.target.value})}/></label>
  <label>{roc+1}年度工作計畫<textarea rows={8} style={{width:'100%'}} value={doc.plan||''} placeholder={'一、會務\n二、業務活動\n三、經費籌措'} onChange={e=>setDoc({...doc,plan:e.target.value})}/></label>
  <button disabled={!docDirty} onClick={()=>run('docs',{y,doc})}>儲存{roc}年度文件{docDirty?'（未儲存）':''}</button>
- </>:<p>送件資料由會計或財務主管維護，本面板僅供查閱與列印。</p>}
+ </fieldset>
  <h4>送件清單檢核</h4>
  <Table cols={['文件','狀態']} rows={checklist}/></div>
  <DocSheet title={(org||'團體名稱')+'　函'}>

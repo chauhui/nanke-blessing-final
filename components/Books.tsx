@@ -165,15 +165,15 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
   reason?.kind===kind&&reason.id===id?<span><label>{label}<input autoFocus value={reason.text} placeholder={hint} onChange={v=>setReason({kind,id,text:v.target.value})}/></label>{button('確認送出',()=>{if(reason.text.trim()){send(reason.text.trim());setReason(null)}})}{button('取消',()=>setReason(null))}</span>
   :button(label.replace(/（.*）/,''),()=>setReason({kind,id,text:''}))
  return <main className={s.page}><PrintStyle/>
- <div className={s.row}>{lab&&<>{button('離開個人練習',lab.leave)}{button('從頭開始',async()=>{
+ <div className={s.row+' no-print'}>{lab&&<>{button('離開個人練習',lab.leave)}{button('從頭開始',async()=>{
  if(lock.current||offline||!confirm('只清除自己目前職務的實境教學進度，回到第一階段第一步？共用帳及其他教材不受影響。'))return
  lock.current=true;wait(true)
  try{const r=await call(demo,{op:'study',role:lab.role,track:0,sim:true,pos:lab.pos+(passed?1:0),next:0});if(r.error)say(r.error);else lab.restart()}catch{say('未確認重設，請重新開啟課程。')}finally{lock.current=false;wait(false)}
  })}</>}{!demo&&!lab&&<a href="/member/">← 會友專區</a>}{tab!==home&&button('回今日工作',()=>go(home))}{exit&&button('登出',exit)}{!lab&&button('重新整理',()=>run())}</div>
- <header><small>南科福氣教會　／　財務管理 V3.6</small><h1>{lab?'個人實境練習':'財務帳務'}　／　{role?label(role)+'面板':'尚未指派'}</h1>
+ <header className="no-print"><small>南科福氣教會　／　財務管理 V3.6</small><h1>{lab?'個人實境練習':'財務帳務'}　／　{role?label(role)+'面板':'尚未指派'}</h1>
  {role&&<div className={s.row}><input disabled={!!lab} aria-label="帳務月份" type="month" value={m} onChange={ev=>{const v=ev.target.value;if(/^20\d\d-\d\d$/.test(v)){if((e.note||e.amount)&&!confirm('更換月份會清除尚未送出的內容。仍要切換？'))return;month(v);form(defaults(v));go(home)}}}/>{locked?'已鎖帳':checked?'已對帳':'未結帳'}　版本 {d?.rev}</div>}</header>
- {d&&d.duties?.length>1&&<div className={s.row}>切換兼任職務　{d.duties.map(v=><a key={v} href={'/member/books/?duty='+encodeURIComponent(v)}>{label(v)}</a>)}</div>}
- {role&&<p>財務管理　›　{label(role)}　›　{tab}</p>}
+ {d&&d.duties?.length>1&&<div className={s.row+' no-print'}>切換兼任職務　{d.duties.map(v=><a key={v} href={'/member/books/?duty='+encodeURIComponent(v)}>{label(v)}</a>)}</div>}
+ {role&&<p className="no-print">財務管理　›　{label(role)}　›　{tab}</p>}
  <nav>{role&&[learn,home,...(pay?[daily]:[]),review,tracking,reports,bureau,monthEnd,past,backup].map(menu)}</nav>
 
  {lab&&seed&&<article id="lesson33" style={{scrollMarginTop:115,borderLeft:'5px solid #ba742b'}}><small>第 {seed.phase+1} 階段　·　第 {lab.pos%6+1} / 6 步　·　個人模擬，不寫入共用帳</small>
@@ -228,7 +228,7 @@ export default function Books({demo=false,training,exit,lab}:{lab?:Lab,demo?:boo
  {tab===reports&&<><article className="no-print"><h2>本月報表</h2>{stats}{target?.op==='count'&&<><label>模擬核對金額<input type='number' value={count} onChange={ev=>enter(ev.target.value)}/></label>{button(target.button,()=>run('count',{amount:Number(count)}))}</>}{button('列印報表',()=>window.print())}<p>報表以新台幣整元計，請款於確認付款後列為支出。未付款請款僅供追蹤。</p></article>
  <Sheet org={book.org||'台南市南科美善福音協會'} title="奉獻明細" period={'中華民國'+(Number(m.slice(0,4))-1911)+'年'+Number(m.slice(5,7))+'月'}><Table grid money="acct" fontPt={11} cols={['奉獻日期','分類','摘要','帳戶','清點人','金額']} rows={[...rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').map(z=>[z.date,display(z.category),z.note,z.via,z.counters||'—',z.amount]),['合計','','','','',rows.filter(z=>z.type==='奉獻'&&z.status==='已入帳').reduce((a,z)=>a+z.amount,0)]]}/></Sheet>
  <Reports r={r} org={book.org||'台南市南科美善福音協會'} period={'中華民國'+(Number(m.slice(0,4))-1911)+'年'+Number(m.slice(5,7))+'月'}/></>}
- {tab===bureau&&<><article><h2>社會局送件</h2><p>年度預算、決算四表、財產登記簿與送件包（公文函、會議紀錄、工作報告與計畫）都在這一頁。先選年度，依送件清單檢核逐項補齊，最後列印送件包簽章用印。</p></article><Annual book={book} run={run} canEdit={audit&&!lab}/></>}
+ {tab===bureau&&<><article className="no-print"><h2>社會局送件</h2><p>年度預算、決算四表、財產登記簿與送件包（公文函、會議紀錄、工作報告與計畫）都在這一頁。先選年度，依送件清單檢核逐項補齊，最後列印送件包簽章用印。</p></article><Annual book={book} run={run} canEdit={audit&&!lab}/></>}
  {tab===monthEnd&&<article><h2>月底對帳與結帳</h2><p>未附圖片 {rows.filter(z=>!z.picture).length} 筆，請逐筆確認原始憑證。異常現金、待辦與未結差異均會擋下鎖帳。</p>
  {audit&&!locked&&reasonBox('issue',undefined,'登記未達帳或差異','日期、金額、待查原因及經辦',text=>void run('issue',{reason:text}))}
  {book.issues?.filter(z=>z.m===m).map(z=><p key={z.id}>{z.why}　{z.resolution||'待查'}　{!z.resolution&&audit&&!locked&&reasonBox('resolve',z.id,'結案（填查核依據）','例如已核對存摺，差額為手續費',text=>void run('resolve',{id:z.id,reason:text}))}</p>)}

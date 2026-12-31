@@ -14,8 +14,8 @@ type Variant='std'|'surplus'|'settlement'
 const SheetCtx=createContext<{org?:string,title:string,period?:string,sign?:boolean,variant?:Variant}|null>(null)
 const kai='"標楷體","DFKai-SB","KaiTi","BiauKai",serif'
 export function PrintStyle(){
- return <style>{`@page{size:A4 portrait;margin:10mm 10mm 12mm}
- @media print{body{background:#fff!important}nav,button,select,input,textarea,.no-print{display:none!important}article{box-shadow:none!important;border:none!important;background:#fff!important;padding:0!important;margin:0!important}.sheet{box-shadow:none!important;border:none!important;margin:0!important;padding:0!important;page-break-after:always}.sheet:last-of-type{page-break-after:auto}}`}</style>}
+ return <style>{`@page{size:A4 portrait;margin:0}
+ @media print{body{background:#fff!important}header,footer,nav,button,select,input,textarea,a,.no-print{display:none!important}main{padding:0!important}article{box-shadow:none!important;border:none!important;background:#fff!important;padding:0!important;margin:0!important}.sheet{box-shadow:none!important;border:none!important;margin:0!important;padding:14mm 12mm!important;page-break-after:always}.sheet:last-of-type{page-break-after:auto}}`}</style>}
 export function Sheet({org,title,period,sign,variant,children}:{org?:string,title:string,period?:string,sign?:boolean,variant?:Variant,children:any}){
  const v=variant||'std',now=new Date(),roc=now.getFullYear()-1911
  return <SheetCtx.Provider value={{org,title,period,sign,variant:v}}><section className="sheet" style={{fontFamily:kai,color:'#000',background:'#fff',padding:'30px 34px',margin:'18px 0',boxShadow:'0 1px 6px rgba(0,0,0,.18)',border:'1px solid #ddd'}}>

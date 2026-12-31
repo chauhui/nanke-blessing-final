@@ -40,7 +40,7 @@ export function surplusRows(get:Amt,keys:string[]):RowCell[][]{
  ['含協會對外及基金費用利益率','','',pct(dNet-cost-eTot),''],
  ['協會對外收益','','','',''],...items(otherInc),
  [{v:'協會對外收益總額',b:true},'','',{v:iTot,b:true},''],
- [{v:'本期餘絀',b:true,bt:true,bb:'double'},'',{v:'',bt:true,bb:'double'},{v:net,b:true,bt:true,bb:'double'},{v:'',bt:true,bb:'double'}],
+ [{v:'本期餘絀',b:true,bt:true,bb:'double'},{v:'',bt:true,bb:'double'},{v:'',bt:true,bb:'double'},{v:net,b:true,bt:true,bb:'double'},{v:'',bt:true,bb:'double'}],
  ['純益率','','',pct(net),'']]}
 export function balanceRows(bal:Record<string,number>,earned:number,periodNet:number):RowCell[][]{
  const v=(k:string)=>bal[k]||0

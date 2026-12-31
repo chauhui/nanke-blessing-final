@@ -14,8 +14,9 @@ type Variant='std'|'surplus'|'settlement'
 const SheetCtx=createContext<{org?:string,title:string,period?:string,sign?:boolean,variant?:Variant}|null>(null)
 const kai='"標楷體","DFKai-SB","KaiTi","BiauKai",serif'
 export function PrintStyle(){
- return <style>{`@page{size:A4 portrait;margin:0}
- @media print{body{background:#fff!important}header,footer,nav,button,select,input,textarea,a,.no-print{display:none!important}main{padding:0!important}article{box-shadow:none!important;border:none!important;background:#fff!important;padding:0!important;margin:0!important}.sheet{box-shadow:none!important;border:none!important;margin:0!important;padding:14mm 12mm!important;page-break-after:always}.sheet:last-of-type{page-break-after:auto}}`}</style>}
+ return <style>{`.sheet th{background:#fff!important}.sheet td,.sheet th{line-height:1.35!important}
+ @page{size:A4 portrait;margin:0}
+ @media print{body{background:#fff!important}header,footer,nav,button,select,input,textarea,a,.no-print{display:none!important}main{padding:0!important}article{box-shadow:none!important;border:none!important;background:#fff!important;padding:0!important;margin:0!important}.sheet{box-shadow:none!important;border:none!important;margin:0!important;padding:10mm 12mm!important;page-break-after:always}.sheet:last-of-type{page-break-after:auto}.sheet td,.sheet th{padding:1px 6px!important}}`}</style>}
 export function Sheet({org,title,period,sign,variant,children}:{org?:string,title:string,period?:string,sign?:boolean,variant?:Variant,children:any}){
  const v=variant||'std',now=new Date(),roc=now.getFullYear()-1911
  return <SheetCtx.Provider value={{org,title,period,sign,variant:v}}><section className="sheet" style={{fontFamily:kai,color:'#000',background:'#fff',padding:'30px 34px',margin:'18px 0',boxShadow:'0 1px 6px rgba(0,0,0,.18)',border:'1px solid #ddd'}}>
@@ -34,6 +35,55 @@ export function DocSheet({org,title,children}:{org?:string,title:string,children
  <div style={{textAlign:'center',fontSize:'14pt',fontWeight:700,letterSpacing:3,lineHeight:1.6,marginBottom:14}}>{title}</div>
  {children}</section>}
 const norm=(x:RowCell):Cell=>typeof x==='object'?x:{v:x}
+
+export type XCell={v:string|number,b?:boolean,align?:'left'|'center'|'right',span?:number,rowSpan?:number,bt?:string,bb?:string,bl?:string,br?:string,numFmt?:string,fontPt?:number}
+const crcTable=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})()
+const crc32=(data:Uint8Array)=>{let c=0xFFFFFFFF;for(const b of data)c=crcTable[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files:[string,string][]):Uint8Array{
+ const enc=new TextEncoder(),chunks:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0
+ const u16=(n:number)=>new Uint8Array([n&255,(n>>8)&255]),u32=(n:number)=>new Uint8Array([n&255,(n>>8)&255,(n>>16)&255,(n>>24)&255])
+ const cat=(...a:Uint8Array[])=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o}
+ for(const [name,text] of files){
+  const data=enc.encode(text),nm=enc.encode(name),crc=crc32(data)
+  const local=cat(u32(0x04034b50),u16(20),u16(0x800),u16(0),u16(0),u16(0x21),u32(crc),u32(data.length),u32(data.length),u16(nm.length),u16(0),nm,data)
+  chunks.push(local)
+  central.push(cat(u32(0x02014b50),u16(20),u16(20),u16(0x800),u16(0),u16(0),u16(0x21),u32(crc),u32(data.length),u32(data.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),nm))
+  offset+=local.length}
+ const cd=cat(...central)
+ return cat(...chunks,cd,u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cd.length),u32(offset),u16(0))}
+export function buildXlsx(grid:XCell[][],widths:number[]):Uint8Array{
+ const esc=(x:string)=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ const fonts:string[]=[],fontIds=new Map<string,number>(),borders:string[]=[],borderIds=new Map<string,number>(),numFmts:string[]=[],numFmtIds=new Map<string,number>(),xfs:string[]=[],xfIds=new Map<string,number>()
+ const fontId=(sz:number,b:boolean)=>{const k=sz+'|'+b;if(!fontIds.has(k)){fontIds.set(k,fonts.length);fonts.push(`<font>${b?'<b/>':''}<sz val="${sz}"/><name val="標楷體"/></font>`)}return fontIds.get(k)!}
+ const borderId=(c:XCell)=>{const mk=(tag:string,s?:string)=>s?`<${tag} style="${s}"><color auto="1"/></${tag}>`:`<${tag}/>`
+  const k=[c.bl,c.br,c.bt,c.bb].join('|');if(!borderIds.has(k)){borderIds.set(k,borders.length);borders.push(`<border>${mk('left',c.bl)}${mk('right',c.br)}${mk('top',c.bt)}${mk('bottom',c.bb)}<diagonal/></border>`)}return borderIds.get(k)!}
+ const numFmtId=(f?:string)=>{if(!f)return 0;if(!numFmtIds.has(f)){const id=164+numFmts.length;numFmtIds.set(f,id);numFmts.push(`<numFmt numFmtId="${id}" formatCode="${esc(f)}"/>`)}return numFmtIds.get(f)!}
+ const xfId=(c:XCell)=>{const align=c.align||(typeof c.v==='number'?'right':'left')
+  const k=[c.fontPt||12,!!c.b,c.bl,c.br,c.bt,c.bb,c.numFmt||'',align].join('|')
+  if(!xfIds.has(k)){xfIds.set(k,xfs.length);xfs.push(`<xf numFmtId="${numFmtId(c.numFmt)}" fontId="${fontId(c.fontPt||12,!!c.b)}" fillId="0" borderId="${borderId(c)}" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${align}" vertical="center" wrapText="1"/></xf>`)}return xfIds.get(k)!}
+ const colName=(i:number)=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+ const merges:string[]=[],rowXml:string[]=[],occupied=new Set<string>()
+ grid.forEach((row,ri)=>{
+  let col=0;const cells:string[]=[]
+  for(const c of row){
+   while(occupied.has(ri+':'+col))col++
+   const span=c.span||1,rowSpan=c.rowSpan||1,ref=colName(col)+(ri+1)
+   if(span>1||rowSpan>1)merges.push(`<mergeCell ref="${ref}:${colName(col+span-1)}${ri+rowSpan}"/>`)
+   for(let dr=0;dr<rowSpan;dr++)for(let dc=0;dc<span;dc++)if(dr||dc)occupied.add((ri+dr)+':'+(col+dc))
+   const xf=xfId(c)
+   cells.push(typeof c.v==='number'?`<c r="${ref}" s="${xf}"><v>${c.v}</v></c>`:`<c r="${ref}" s="${xf}" t="inlineStr"><is><t xml:space="preserve">${esc(String(c.v))}</t></is></c>`)
+   col+=span}
+  const ht=Math.max(...row.map(c=>c.fontPt||12),12)*1.45
+  rowXml.push(`<row r="${ri+1}" ht="${ht.toFixed(1)}" customHeight="1">${cells.join('')}</row>`)})
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w.toFixed(1)}" customWidth="1"/>`).join('')}</cols><sheetData>${rowXml.join('')}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.join('')}</mergeCells>`:''}<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>`
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${numFmts.length?`<numFmts count="${numFmts.length}">${numFmts.join('')}</numFmts>`:''}<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+ return zipStore([
+  ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+  ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="報表" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+  ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+  ['xl/worksheets/sheet1.xml',sheet],['xl/styles.xml',styles]])}
+
 export function Table({cols,head,rows,small,grid,money,widths,fontPt}:{cols:string[],head?:{label:string,span?:number,rowSpan?:number}[][],rows:RowCell[][],small?:boolean,grid?:boolean,money?:'dollar'|'acct',widths?:string[],fontPt?:number}){
  const plain=(x:RowCell)=>norm(x).v
  const csv=()=>{
@@ -50,32 +100,36 @@ export function Table({cols,head,rows,small,grid,money,widths,fontPt}:{cols:stri
   return c.v.toLocaleString('zh-TW')}
  const pt=fontPt||(small?9.5:12)
  const excel=()=>{
- const esc=(x:string|number)=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
- const now=new Date(),roc=now.getFullYear()-1911,n=cols.length,v=meta?.variant||'std'
- const numFmt=money==='dollar'?'"$"#,##0;[Red]-"$"#,##0':money==='acct'?'_-* #,##0_-;-* #,##0_-;_-* "-"??_-;_-@_-':'#,##0'
- const bd=(c:Cell,first:boolean,last:boolean,top:boolean,bot:boolean)=>{
-  if(!grid)return (c.bt||top?'border-top:1px solid #000;':'')+(c.bb==='double'?'border-bottom:3px double #000;':c.bb==='thin'||bot?'border-bottom:1px solid #000;':'')
-  return `border-top:${top?'2px':'1px'} solid #000;border-bottom:${bot?'2px':'1px'} solid #000;border-left:${first?'2px':'1px'} solid #000;border-right:${last?'2px':'1px'} solid #000;`}
- const cell=(x:RowCell,t:boolean,lastRow:boolean,first:boolean,last:boolean,top:boolean)=>{
-  const c=norm(x),bold=c.b||t
-  const align=c.a||(typeof c.v==='number'?'right':'left')
-  const mf=typeof c.v==='number'?`mso-number-format:'${c.pct?'0.00%':numFmt}';`:''
-  return `<td${c.span&&c.span>1?` colspan="${c.span}"`:''} style="text-align:${align};${mf}${bold?'font-weight:bold;':''}${bd(c,first,last,top,lastRow)}">${esc(c.v)}</td>`}
- const rowHtml=(r:RowCell[],i:number)=>{
-  const t=total(r),lastRow=grid?i===rows.length-1:t&&i===rows.length-1
-  let col=0
-  return `<tr>${r.map(x=>{const c=norm(x),first=col===0;col+=c.span||1;return cell(x,t,lastRow,first,col>=n,!!grid&&i===0)}).join('')}</tr>`}
- const headRows:{label:string,span?:number,rowSpan?:number}[][]=head||[cols.map(c=>({label:c}))]
- const headHtml=headRows.map((hr,hi)=>{let col=0;return `<tr>${hr.map(h=>{const first=col===0;col+=h.span||1;return `<th${h.span&&h.span>1?` colspan="${h.span}"`:''}${h.rowSpan&&h.rowSpan>1?` rowspan="${h.rowSpan}"`:''} style="text-align:center;${grid?`border-top:${hi===0?'2px':'1px'} solid #000;border-bottom:1px solid #000;border-left:${first?'2px':'1px'} solid #000;border-right:${col>=n?'2px':'1px'} solid #000;`:'border-bottom:1.5px solid #000;'}">${esc(h.label)}</th>`}).join('')}</tr>`}).join('')
- const orgPt=v==='surplus'?16:18,titlePt=v==='settlement'?18:14
- const titleBlock=meta?`<tr><td colspan="${n}" style="text-align:center;font-size:${orgPt}pt;${v==='surplus'?'font-weight:bold;':''}">${esc(meta.org||'團體名稱')}</td></tr><tr><td colspan="${n}" style="text-align:center;font-size:${titlePt}pt;${v==='surplus'?'font-weight:bold;':''}">${esc(meta.title)}</td></tr>`+(v==='surplus'
-  ?`<tr><td colspan="${Math.max(1,Math.floor(n/3))}" style="font-size:12pt;font-weight:bold;border-bottom:1px solid #000">製表日期：中華民國${roc}年${now.getMonth()+1}月${now.getDate()}日</td><td colspan="${Math.max(1,n-Math.floor(n/3)-1)}" style="text-align:center;font-size:12pt;font-weight:bold;border-bottom:1px solid #000">${meta.period?'期間：'+esc(meta.period):''}</td><td style="text-align:right;font-size:12pt;font-weight:bold;border-bottom:1px solid #000">頁次：1</td></tr>`
-  :meta.period?`<tr><td colspan="${n}" style="text-align:center;font-size:${v==='settlement'?12:14}pt">${esc(meta.period)}</td></tr>`:''):''
- const sign=meta?.sign?`<tr><td colspan="${n}"></td></tr><tr>${['團體負責人：','秘書長：','會計：','出納：','製表：'].map((x,i)=>`<td${i===4&&n>5?` colspan="${n-4}"`:''}>${x}</td>`).join('')}</tr>`:''
- const colgroup=widths?`<colgroup>${widths.map(w=>`<col style="width:${w}">`).join('')}</colgroup>`:''
- const html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>td{font-family:"標楷體","DFKai-SB",serif;font-size:${pt}pt}th{font-family:"標楷體","DFKai-SB",serif;font-size:${pt}pt;${grid?'':'font-weight:bold;'}}</style></head><body><table>${colgroup}${titleBlock}${headHtml}${rows.map(rowHtml).join('')}${sign}</table></body></html>`
- const url=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'}))
- const a=document.createElement('a');a.href=url;a.download=(meta?meta.title:cols[0])+'.xls';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
+  const now=new Date(),roc=now.getFullYear()-1911,n=cols.length,v=meta?.variant||'std'
+  const numFmt=money==='dollar'?'\"$\"#,##0;[Red]-\"$\"#,##0':money==='acct'?'_-* #,##0_-;-* #,##0_-;_-* \"-\"??_-;_-@_-':'#,##0'
+  const gridCells:XCell[][]=[]
+  if(meta){
+   const orgPt=v==='surplus'?16:18,titlePt=v==='settlement'?18:14
+   gridCells.push([{v:meta.org||'團體名稱',span:n,align:'center',fontPt:orgPt,b:v==='surplus'}])
+   gridCells.push([{v:meta.title,span:n,align:'center',fontPt:titlePt,b:v==='surplus'}])
+   if(v==='surplus'){const d=Math.max(2,Math.round(n*0.4))
+    gridCells.push([{v:`製表日期：中華民國${roc}年${now.getMonth()+1}月${now.getDate()}日`,span:d,fontPt:12,b:true,bb:'thin'},
+     {v:meta.period?'期間：'+meta.period:'',span:Math.max(1,n-d-1),align:'center',fontPt:12,b:true,bb:'thin'},
+     {v:'頁次：1',align:'right',fontPt:12,b:true,bb:'thin'}])}
+   else if(meta.period)gridCells.push([{v:meta.period,span:n,align:'center',fontPt:v==='settlement'?12:14}])}
+  const headRowsX:{label:string,span?:number,rowSpan?:number}[][]=head||[cols.map(c=>({label:c}))]
+  headRowsX.forEach((hr,hi)=>{let col=0;gridCells.push(hr.map(h=>{const first=col===0;col+=h.span||1
+   return {v:h.label,span:h.span,rowSpan:h.rowSpan,align:'center' as const,fontPt:pt,b:!grid,
+    bt:grid?(hi===0?'medium':'thin'):undefined,bb:grid?'thin':'medium',
+    bl:grid?(first?'medium':'thin'):undefined,br:grid?(col>=n?'medium':'thin'):undefined}}))})
+  rows.forEach((r,i)=>{const t=total(r);let col=0
+   gridCells.push(r.map(x=>{const c=norm(x),first=col===0;col+=c.span||1;const last=col>=n,lastRow=i===rows.length-1
+    return {v:c.v,span:c.span,align:c.a||(typeof c.v==='number'?'right':'left') as 'left'|'center'|'right',fontPt:pt,b:!!(c.b||t),
+     numFmt:typeof c.v==='number'?(c.pct?'0.00%':numFmt):undefined,
+     bt:grid?(i===0?'thin':'thin'):(c.bt||t?'thin':undefined),
+     bb:grid?(lastRow?'medium':'thin'):(c.bb==='double'?'double':c.bb==='thin'?'thin':t&&lastRow?'double':undefined),
+     bl:grid?(first?'medium':'thin'):undefined,br:grid?(last?'medium':'thin'):undefined}}))})
+  if(meta?.sign){gridCells.push([{v:'',span:n,fontPt:12}])
+   gridCells.push([{v:'團體負責人：　　　　　　秘書長：　　　　　　會計：　　　　　　出納：　　　　　　製表：',span:n,fontPt:12}])}
+  const colWidths=widths?widths.map(w=>Math.max(6,parseFloat(w)/100*118)):cols.map(()=>Math.max(12,118/n))
+  const bytes=buildXlsx(gridCells,colWidths)
+  const url=URL.createObjectURL(new Blob([bytes.buffer as ArrayBuffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+  const a=document.createElement('a');a.href=url;a.download=(meta?meta.title:cols[0])+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
  const headRows:{label:string,span?:number,rowSpan?:number}[][]=head||[cols.map(c=>({label:c}))]
  return <><div className={s.scroll}><table style={{width:'100%',borderCollapse:'collapse',fontFamily:kai,fontSize:pt+'pt',color:'#000',border:grid?'2.5px solid #000':'none'}}>
  {widths&&<colgroup>{widths.map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup>}
